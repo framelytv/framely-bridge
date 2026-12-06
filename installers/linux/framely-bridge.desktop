@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Framely Bridge
+Comment=Lets your computer handle supported online video imports for Framely (listens on 127.0.0.1:8741 only)
+Exec=/opt/framely-bridge/framely-bridge
+Terminal=false
+NoDisplay=false
+Categories=AudioVideo;
+X-GNOME-Autostart-enabled=true

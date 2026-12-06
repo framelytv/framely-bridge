@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<installer-gui-script minSpecVersion="2">
+  <title>Framely Bridge {{VERSION}}</title>
+  <welcome file="readme.txt" mime-type="text/plain"/>
+  <license file="license.txt" mime-type="text/plain"/>
+  <options customize="never" require-scripts="true" hostArchitectures="arm64,x86_64"/>
+  <domains enable_localSystem="true"/>
+  <choices-outline>
+    <line choice="default"><line choice="com.framely.bridge"/></line>
+  </choices-outline>
+  <choice id="default"/>
+  <choice id="com.framely.bridge" visible="false"><pkg-ref id="com.framely.bridge"/></choice>
+  <pkg-ref id="com.framely.bridge" version="{{VERSION}}" onConclusion="none">framely-bridge-component.pkg</pkg-ref>
+</installer-gui-script>

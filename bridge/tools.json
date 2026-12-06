@@ -1,0 +1,70 @@
+{
+  "$comment": "The third-party programs Framely Bridge ships, pinned by version, immutable URL and SHA-256. scripts/bridge/build.mjs downloads exactly these, verifies them before touching them, and refuses anything else. Update by editing this file (BUILDING.md); the release manifest and the install manifest carry these versions from here, never from a document.",
+  "yt-dlp": {
+    "version": "2026.08.19",
+    "licence": "Unlicense",
+    "licenceUrl": "https://github.com/yt-dlp/yt-dlp/blob/2026.08.19/LICENSE",
+    "source": "https://github.com/yt-dlp/yt-dlp/releases/tag/2026.08.19",
+    "notice": "The standalone yt-dlp executable also contains the Python runtime (PSF licence) and libraries under their own licences, including mutagen (GPL 2+) and, on Linux, GNU Readline (GPL 3+); yt-dlp-THIRD-PARTY.txt in this folder lists them all. Framely keeps yt-dlp's source and mutagen's in its public release repository (see mirror below). Framely Bridge ships the official build, unchanged except for Framely's code signature when the installer is signed.",
+    "thirdPartyLicences": "https://raw.githubusercontent.com/yt-dlp/yt-dlp/2026.08.19/THIRD_PARTY_LICENSES.txt",
+    "mirror": {
+      "$note": "Source only (scripts/bridge/mirror-tools.mjs): the builds themselves come from yt-dlp's own release, which keeps them.",
+      "repo": "framelytv/framely-bridge",
+      "tag": "yt-dlp-2026.08.19-sources",
+      "builds": false,
+      "sources": [
+        { "file": "yt-dlp-2026.08.19.tar.gz", "url": "https://github.com/yt-dlp/yt-dlp/releases/download/2026.08.19/yt-dlp.tar.gz", "sha256": "072aad4f2a7604e92155f61a275a4752dc64046c8f6d90df3710525d94cd37c1", "what": "yt-dlp 2026.08.19 source" },
+        { "file": "mutagen-1.48.1.tar.gz", "url": "https://files.pythonhosted.org/packages/df/70/1675da133ea92227da41bf5b24e1c66be597ff736a1533ade41da986852f/mutagen-1.48.1.tar.gz", "sha256": "8f95637ab9f6f305cec6bd1294e197debe207998e3e068596563c74f86b0a173", "what": "mutagen 1.48.1 source (GPL 2+), the version yt-dlp 2026.08.19 bundles" }
+      ]
+    },
+    "artifacts": {
+      "windows-x64": { "url": "https://github.com/yt-dlp/yt-dlp/releases/download/2026.08.19/yt-dlp.exe", "sha256": "66674953fe251b89f4d08c5f0e35e0728679bd67ab3d7d05c0562af101dd3e7a", "bytes": 17840399, "file": "yt-dlp.exe" },
+      "windows-arm64": { "url": "https://github.com/yt-dlp/yt-dlp/releases/download/2026.08.19/yt-dlp_arm64.exe", "sha256": "05b438997bafc3affdfda9d041353c9d73e04dc842207254b655b0887c4445b0", "bytes": 21159286, "file": "yt-dlp.exe" },
+      "macos-arm64": { "url": "https://github.com/yt-dlp/yt-dlp/releases/download/2026.08.19/yt-dlp_macos", "sha256": "0f192b7ec147ab6288885d6351d9ab67367640029b4377576ef46dd79cf7b202", "bytes": 37146048, "file": "yt-dlp" },
+      "macos-x64": { "url": "https://github.com/yt-dlp/yt-dlp/releases/download/2026.08.19/yt-dlp_macos", "sha256": "0f192b7ec147ab6288885d6351d9ab67367640029b4377576ef46dd79cf7b202", "bytes": 37146048, "file": "yt-dlp" },
+      "linux-x64-deb": { "url": "https://github.com/yt-dlp/yt-dlp/releases/download/2026.08.19/yt-dlp_linux", "sha256": "58162f9bfdc27458ea47bfcb311cf47028f17d8154a8bf7d689861d46399230a", "bytes": 40446224, "file": "yt-dlp" },
+      "linux-arm64-deb": { "url": "https://github.com/yt-dlp/yt-dlp/releases/download/2026.08.19/yt-dlp_linux_aarch64", "sha256": "b16e4dab368a816cd05d477d698a605a6ae87ccee1c8ffd38fa21d7254141fcc", "bytes": 40167448, "file": "yt-dlp" }
+    }
+  },
+  "ffmpeg": {
+    "version": "8.1.3",
+    "licence": "LGPL-3.0-or-later",
+    "licenceUrl": "https://git.ffmpeg.org/gitweb/ffmpeg.git/blob/HEAD:/COPYING.LGPLv3",
+    "source": "https://github.com/BtbN/FFmpeg-Builds/releases/tag/autobuild-2026-11-01-12-49",
+    "gplText": "https://raw.githubusercontent.com/FFmpeg/FFmpeg/ad3b795b72388fbb2b216e1e6fd38fba994e1df0/COPYING.GPLv3",
+    "mirror": {
+      "$note": "Framely's copy of the pinned builds and their source (scripts/bridge/mirror-tools.mjs, run by the release workflow before it builds). Builds download from here first and from BtbN only if the copy is missing; the SHA-256 is checked either way. BtbN prunes old autobuilds, so a pin without a copy stops building.",
+      "repo": "framelytv/framely-bridge",
+      "tag": "ffmpeg-autobuild-2026-11-01-12-49",
+      "sources": [
+        { "file": "ffmpeg-source-ad3b795b72388fbb2b216e1e6fd38fba994e1df0.tar.gz", "url": "https://github.com/FFmpeg/FFmpeg/archive/ad3b795b72388fbb2b216e1e6fd38fba994e1df0.tar.gz", "what": "FFmpeg source at the commit built (n8.1.3-29-gad3b795b72, branch release/8.1)" },
+        { "file": "btbn-ffmpeg-builds-5ece62897c650b863c1ddda7b6964845344aef2d.tar.gz", "url": "https://github.com/BtbN/FFmpeg-Builds/archive/5ece62897c650b863c1ddda7b6964845344aef2d.tar.gz", "what": "BtbN/FFmpeg-Builds at autobuild-2026-11-01-12-49: the scripts and configuration that built it, and where each library it links comes from" }
+      ]
+    },
+    "$note": "ffprobe is deliberately not bundled: the Bridge never runs it (it identifies media through yt-dlp, and the browser reads the file itself), and it is a second 132 MB copy of the same static build. Measured: merging still works without it.", "notice": "LGPL builds by BtbN/FFmpeg-Builds (no GPL components). Framely keeps a copy of each build it ships, with its corresponding source - FFmpeg at the exact commit built and the BtbN build scripts that built it - in its own public release (see mirror below), so the source stays available as long as Framely distributes the build. The Bridge uses FFmpeg to copy streams into a container and, when a browser cannot play a file, to transcode it (H.264 video through the system encoder or OpenH264, MP3 audio). macOS: no LGPL static build is published upstream; the release workflow builds FFmpeg from the official source tarball with an LGPL configuration (installers/macos/build-ffmpeg.sh) and records the result here at release time.",
+    "artifacts": {
+      "windows-x64": { "url": "https://github.com/BtbN/FFmpeg-Builds/releases/download/autobuild-2026-11-01-12-49/ffmpeg-n8.1.3-29-gad3b795b72-win64-lgpl-8.1.zip", "sha256": "a152a35aacfe7972dce74f1e1d2a1cfaabc8daa7bf8632e9473f70ad18c6c5d4", "bytes": 167778412, "archive": "zip", "members": { "bin/ffmpeg.exe": "tools/ffmpeg.exe", "LICENSE.txt": "licenses/FFmpeg-LICENSE.txt" } },
+      "windows-arm64": { "url": "https://github.com/BtbN/FFmpeg-Builds/releases/download/autobuild-2026-11-01-12-49/ffmpeg-n8.1.3-29-gad3b795b72-winarm64-lgpl-8.1.zip", "sha256": "7ae4b2bf5a5e25bb63cf92702fa41919d04be95b4c8feec38d32bdd1e3a4fda9", "bytes": 115918944, "archive": "zip", "members": { "bin/ffmpeg.exe": "tools/ffmpeg.exe", "LICENSE.txt": "licenses/FFmpeg-LICENSE.txt" } },
+      "linux-x64-deb": { "url": "https://github.com/BtbN/FFmpeg-Builds/releases/download/autobuild-2026-11-01-12-49/ffmpeg-n8.1.3-29-gad3b795b72-linux64-lgpl-8.1.tar.xz", "sha256": "e11f11b5d6fb4139d7468c241edc99ae904ecb25888f25247f39dff3f52928ec", "bytes": 135189460, "archive": "tar.xz", "members": { "bin/ffmpeg": "tools/ffmpeg", "LICENSE.txt": "licenses/FFmpeg-LICENSE.txt" } },
+      "linux-arm64-deb": { "url": "https://github.com/BtbN/FFmpeg-Builds/releases/download/autobuild-2026-11-01-12-49/ffmpeg-n8.1.3-29-gad3b795b72-linuxarm64-lgpl-8.1.tar.xz", "sha256": "23b558a82af470720052e8559facb6a5d7accc1872b22a15c78dfe02d09a241e", "bytes": 115810700, "archive": "tar.xz", "members": { "bin/ffmpeg": "tools/ffmpeg", "LICENSE.txt": "licenses/FFmpeg-LICENSE.txt" } },
+      "macos-arm64": { "build": "installers/macos/build-ffmpeg.sh" },
+      "macos-x64": { "build": "installers/macos/build-ffmpeg.sh" }
+    }
+    },
+  "whisper": {
+    "version": "1.9.5 (build b5454)",
+    "licence": "MIT",
+    "licenceUrl": "https://github.com/ggml-org/whisper.cpp/blob/d1be6fde11ac6e0407606b4e42fe72d34add8037/LICENSE",
+    "source": "https://github.com/ggml-org/whisper.cpp/releases/tag/b5454",
+    "commit": "d1be6fde11ac6e0407606b4e42fe72d34add8037",
+    "notice": "whisper.cpp's official CPU builds (Windows, Linux), unmodified; macOS: built by the release workflow from the same commit (installers/macos/build-whisper.sh). Only the whisper-cli program and the libraries it loads are used. No speech model is included: Framely Bridge downloads one only when the person adds speech-to-text (shared/speech.ts pins it).",
+    "artifacts": {
+      "windows-x64": { "url": "https://github.com/ggml-org/whisper.cpp/releases/download/b5454/whisper-bin-x64.zip", "sha256": "6ba69e3482d7826214f90a6a9c84ca07782aec1e1d0c6a7c30c994fd5d816ccb", "bytes": 8928640, "archive": "zip", "program": "whisper-cli.exe" },
+      "windows-arm64": { "url": "https://github.com/ggml-org/whisper.cpp/releases/download/b5454/whisper-bin-win-cpu-arm64.zip", "sha256": "28c37e7b598c3d9bbfef94f3bd67f2ee6f12b7c86f3da5edcf5e4308d615ff6d", "bytes": 4371193, "archive": "zip", "program": "whisper-cli.exe" },
+      "linux-x64-deb": { "url": "https://github.com/ggml-org/whisper.cpp/releases/download/b5454/whisper-bin-ubuntu-x64.tar.gz", "sha256": "a72becf15d7917f990f6313867a52638b82b7f9ef237fb0c980dac56a135781c", "bytes": 10364195, "archive": "tar.gz", "program": "whisper-cli" },
+      "linux-arm64-deb": { "url": "https://github.com/ggml-org/whisper.cpp/releases/download/b5454/whisper-bin-ubuntu-arm64.tar.gz", "sha256": "6b95ebfc60447df48e70ef00a73bdc3f41679ed2d01ef465827206a2ff325149", "bytes": 4608377, "archive": "tar.gz", "program": "whisper-cli" },
+      "macos-arm64": { "build": "installers/macos/build-whisper.sh" },
+      "macos-x64": { "build": "installers/macos/build-whisper.sh" }
+    }
+  }
+}

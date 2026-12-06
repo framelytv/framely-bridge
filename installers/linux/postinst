@@ -1,0 +1,14 @@
+#!/bin/sh
+# Verify the bundled components against the install manifest; a mismatch fails the installation.
+set -e
+if ! /opt/framely-bridge/framely-bridge --verify; then
+  echo "Framely Bridge could not verify its installed components." >&2
+  exit 1
+fi
+# Best effort: start the Bridge for the person who installed it, so Framely can detect it without a new session.
+USER_NAME="${SUDO_USER:-}"
+if [ -z "$USER_NAME" ] && [ -n "${PKEXEC_UID:-}" ]; then USER_NAME="$(id -nu "$PKEXEC_UID" 2>/dev/null || true)"; fi
+if [ -n "$USER_NAME" ] && [ "$USER_NAME" != "root" ]; then
+  su - "$USER_NAME" -c 'setsid /opt/framely-bridge/framely-bridge >/dev/null 2>&1 </dev/null &' || true
+fi
+exit 0

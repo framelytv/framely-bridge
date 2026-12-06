@@ -1,0 +1,324 @@
+# Framely Bridge: build, package, sign, checksum and publish the installers.
+#
+#   Source → build (SEA executable) → bundle the tools (verified by SHA-256) → sign the programs
+#   (when credentials exist) → install manifest → package and sign the installer (Inno Setup / pkg /
+#   deb) → checksums → release manifest → GitHub Release in this repository.
+#
+# A push to main that changes bridge/version.json (or the installers, the build scripts or this file)
+# runs it. If that version has not been released yet it is built and published as
+# `bridge-v<version>`; otherwise one small job says so in seconds and nothing is built. A version that
+# already has a release is never overwritten silently, and a new release is never older than the
+# latest one. (A tag push `bridge-v<version>` and a manual run behave the same way; a manual run can
+# build without publishing, and only a manual run with "replace existing" re-publishes a version.)
+# Each target is built on its own operating system and architecture, because the executable is a
+# copy of that host's Node.js. Nothing is uploaded by hand.
+#
+# Targets come from the repository variable FRAMELY_BRIDGE_TARGETS (comma-separated). Default:
+# windows-x64, windows-arm64, linux-x64-deb, linux-arm64-deb. macos-arm64 and macos-x64 are opt-in.
+# A target whose runner or toolchain fails does not block the others.
+#
+# Signing (optional; without it the installers are unsigned and the release manifest says so -
+# `signed` is read back off the produced file, never assumed). See BUILDING.md and CODE_SIGNING.md.
+#   FRAMELY_WIN_SIGN_CMD           a signtool command line with $f for the file
+#   FRAMELY_MAC_SIGN_IDENTITY      "Developer ID Application: …"
+#   FRAMELY_MAC_INSTALLER_IDENTITY "Developer ID Installer: …"
+#   FRAMELY_MAC_NOTARY_APPLE_ID / FRAMELY_MAC_NOTARY_PASSWORD / FRAMELY_MAC_NOTARY_TEAM_ID
+#   FRAMELY_FFMPEG_SHA256          overrides the pinned SHA-256 of the FFmpeg source tarball (macOS build)
+# Variables:
+#   FRAMELY_BRIDGE_TARGETS         which targets to build (above)
+#   FRAMELY_BRIDGE_STABLE_TARGETS  targets verified on hardware; all others publish as "preview"
+
+name: Framely Bridge release
+
+on:
+  push:
+    branches: [main]
+    tags: ['bridge-v*']
+    # The release signal (bridge/version.json) and the packaging. Code changes are released by
+    # bumping bridge/version.json, not by every push.
+    paths:
+      - 'bridge/**'
+      - 'installers/**'
+      - 'scripts/bridge/**'
+      - '.github/workflows/release.yml'
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: 'Publish as bridge-v<bridge/version.json version> if that version has not been released yet'
+        type: boolean
+        default: true
+      replace_existing:
+        description: 'Re-publish over a version that is already released (installed Bridges will not be told)'
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    outputs:
+      matrix: ${{ steps.plan.outputs.matrix }}
+      tag: ${{ steps.plan.outputs.tag }}
+      build: ${{ steps.plan.outputs.build }}
+      publish: ${{ steps.plan.outputs.publish }}
+      replace: ${{ steps.plan.outputs.replace }}
+    steps:
+      - uses: actions/checkout@v7
+      - id: plan
+        shell: bash
+        env:
+          TARGETS: ${{ vars.FRAMELY_BRIDGE_TARGETS }}
+          PUBLISH_INPUT: ${{ github.event.inputs.publish }}
+          REPLACE_INPUT: ${{ github.event.inputs.replace_existing }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version="$(node -p "require('./bridge/version.json').version")"
+          tag="bridge-v$version"
+          if [[ "${GITHUB_REF}" == refs/tags/bridge-v* ]]; then
+            [[ "${GITHUB_REF_NAME}" == "$tag" ]] || { echo "tag ${GITHUB_REF_NAME} != $tag (bridge/version.json)"; exit 1; }
+          fi
+          # Where releases go, read from the contract itself (shared/bridge.ts), never typed twice.
+          release_repo="$(node -e "const m = /BRIDGE_RELEASE_REPO = '([^']+)'/.exec(require('fs').readFileSync('shared/bridge.ts', 'utf8')); console.log(m ? m[1] : '')")"
+          [[ -n "$release_repo" ]] || { echo "could not read BRIDGE_RELEASE_REPO from shared/bridge.ts"; exit 1; }
+          status="$(curl -s -o /dev/null -w '%{http_code}' -H "Authorization: Bearer $GH_TOKEN" "https://api.github.com/repos/$release_repo/releases/tags/$tag")"
+          released=false
+          [[ "$status" == "200" ]] && released=true
+          # The site offers whatever GitHub calls "latest". A new release must never be older than it,
+          # or publishing it would take every download backwards.
+          latest="$(curl -s -H "Authorization: Bearer $GH_TOKEN" "https://api.github.com/repos/$release_repo/releases/latest" | node -e "let s='';process.stdin.on('data',d=>s+=d).on('end',()=>{try{console.log((JSON.parse(s).tag_name||'').replace(/^bridge-v/,''))}catch{console.log('')}})")"
+          if [[ "$released" != "true" && -n "$latest" ]]; then
+            older="$(printf '%s\n%s\n' "$version" "$latest" | sort -V | head -n1)"
+            if [[ "$older" == "$version" && "$version" != "$latest" ]]; then
+              echo "::error::bridge/version.json is $version but $latest is already the latest release; the version must go up."
+              exit 1
+            fi
+          fi
+
+          build=true
+          publish=false
+          replace=false
+          if [[ "$GITHUB_EVENT_NAME" == "workflow_dispatch" ]]; then
+            if [[ "$released" == "true" ]]; then
+              if [[ "$REPLACE_INPUT" == "true" ]]; then publish=true; replace=true
+              else echo "::notice::$tag is already released; building without publishing. Bump bridge/version.json to release, or run again with 'replace existing'."; fi
+            else
+              publish="${PUBLISH_INPUT:-true}"
+            fi
+          elif [[ "$released" == "true" ]]; then
+            # A push (or tag) for a version that is already out: nothing to do, and said plainly.
+            build=false
+            echo "::notice::$tag is already released in $release_repo; nothing built. Bump bridge/version.json to release Bridge changes."
+          else
+            publish=true
+          fi
+
+          echo "build=$build" >> "$GITHUB_OUTPUT"
+          echo "publish=$publish" >> "$GITHUB_OUTPUT"
+          echo "replace=$replace" >> "$GITHUB_OUTPUT"
+          targets="${TARGETS:-windows-x64,windows-arm64,linux-x64-deb,linux-arm64-deb}"
+          matrix="$(node -e '
+            const runners = { "windows-x64": "windows-latest", "windows-arm64": "windows-11-arm", "macos-arm64": "macos-15", "macos-x64": "macos-15-intel", "linux-x64-deb": "ubuntu-22.04", "linux-arm64-deb": "ubuntu-22.04-arm" };
+            const wanted = process.argv[1].split(",").map((t) => t.trim()).filter(Boolean);
+            const unknown = wanted.filter((t) => !runners[t]);
+            if (unknown.length) { console.error("unknown targets: " + unknown.join(", ")); process.exit(1); }
+            console.log(JSON.stringify({ include: wanted.map((target) => ({ target, os: runners[target] })) }));
+          ' "$targets")"
+          echo "matrix=$matrix" >> "$GITHUB_OUTPUT"
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          echo "building=$build $targets; publish=$publish (replace=$replace) as $tag in $release_repo"
+
+  # Framely's copy of the pinned FFmpeg builds and their source, in this repository's releases
+  # (bridge/tools.json -> ffmpeg.mirror; scripts/bridge/mirror-tools.mjs). BtbN prunes old autobuilds: the
+  # builds below download from the copy first. Uploads only what is missing; a pre-release, never "latest".
+  # Should it fail, the builds still try BtbN, so it never stops a release by itself.
+  mirror:
+    needs: plan
+    if: needs.plan.outputs.build == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22.17.0
+          package-manager-cache: false
+      - name: Copy the FFmpeg builds and their source to this repository's releases
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node scripts/bridge/mirror-tools.mjs
+
+  build:
+    needs: [plan, mirror]
+    if: ${{ !cancelled() && needs.plan.result == 'success' && needs.plan.outputs.build == 'true' }}
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJson(needs.plan.outputs.matrix) }}
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22.17.0
+          # A release is built from a clean install: no dependency cache, whatever setup-node would do by default.
+          package-manager-cache: false
+      - run: npm ci
+      - name: Inno Setup (Windows)
+        if: startsWith(matrix.target, 'windows')
+        shell: pwsh
+        run: choco install innosetup --no-progress -y
+      - name: FFmpeg from source, LGPL remux-only (macOS)
+        if: startsWith(matrix.target, 'macos')
+        env:
+          FRAMELY_FFMPEG_SHA256: ${{ secrets.FRAMELY_FFMPEG_SHA256 }}
+        run: |
+          brew install nasm pkg-config
+          bash installers/macos/build-ffmpeg.sh ${{ matrix.target }}
+      - name: whisper.cpp from source at the pinned commit (macOS)
+        if: startsWith(matrix.target, 'macos')
+        run: bash installers/macos/build-whisper.sh ${{ matrix.target }}
+      - name: Build the Bridge (executable, verified tools, signed programs, install manifest, self-check)
+        env:
+          FRAMELY_MAC_SIGN_IDENTITY: ${{ secrets.FRAMELY_MAC_SIGN_IDENTITY }}
+          # Windows programs are signed here, before they are hashed (scripts/bridge/sign.mjs).
+          FRAMELY_WIN_SIGN_CMD: ${{ secrets.FRAMELY_WIN_SIGN_CMD }}
+        run: node scripts/bridge/build.mjs --target ${{ matrix.target }} --check
+      - name: Package and sign the installer
+        env:
+          FRAMELY_WIN_SIGN_CMD: ${{ secrets.FRAMELY_WIN_SIGN_CMD }}
+          FRAMELY_MAC_INSTALLER_IDENTITY: ${{ secrets.FRAMELY_MAC_INSTALLER_IDENTITY }}
+          FRAMELY_MAC_NOTARY_APPLE_ID: ${{ secrets.FRAMELY_MAC_NOTARY_APPLE_ID }}
+          FRAMELY_MAC_NOTARY_PASSWORD: ${{ secrets.FRAMELY_MAC_NOTARY_PASSWORD }}
+          FRAMELY_MAC_NOTARY_TEAM_ID: ${{ secrets.FRAMELY_MAC_NOTARY_TEAM_ID }}
+          FRAMELY_BRIDGE_STABLE_TARGETS: ${{ vars.FRAMELY_BRIDGE_STABLE_TARGETS }}
+        run: node scripts/bridge/package.mjs --target ${{ matrix.target }} --tag ${{ needs.plan.outputs.tag }}
+      # The installers reach the release job through the Actions cache, not artifacts: the
+      # cache evicts old entries on its own, where artifact storage fills up and then refuses
+      # every upload. The release is the lasting copy.
+      - name: Put the installers in the hand-over folder
+        shell: bash
+        run: |
+          mkdir -p "handoff/${{ matrix.target }}/installers" "handoff/${{ matrix.target }}/release"
+          cp dist/bridge/installers/* "handoff/${{ matrix.target }}/installers/"
+          cp dist/bridge/release/*.json "handoff/${{ matrix.target }}/release/"
+          ls -R handoff
+      - uses: actions/cache/save@v6
+        with:
+          path: handoff/${{ matrix.target }}
+          key: bridge-handoff-${{ github.run_id }}-${{ matrix.target }}-${{ github.run_attempt }}
+          enableCrossOsArchive: true
+
+  release:
+    needs: [plan, build]
+    # Whatever was built is released; a failed target is simply absent from the manifest.
+    if: ${{ !cancelled() && needs.plan.result == 'success' && needs.plan.outputs.build == 'true' }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22.17.0
+          # A release is built from a clean install: no dependency cache, whatever setup-node would do by default.
+          package-manager-cache: false
+      - run: npm ci
+      # One per possible target; a target that was not built (or failed) is simply not there.
+      - uses: actions/cache/restore@v6
+        with:
+          path: handoff/windows-x64
+          key: bridge-handoff-${{ github.run_id }}-windows-x64-${{ github.run_attempt }}
+          restore-keys: bridge-handoff-${{ github.run_id }}-windows-x64-
+          enableCrossOsArchive: true
+      - uses: actions/cache/restore@v6
+        with:
+          path: handoff/windows-arm64
+          key: bridge-handoff-${{ github.run_id }}-windows-arm64-${{ github.run_attempt }}
+          restore-keys: bridge-handoff-${{ github.run_id }}-windows-arm64-
+          enableCrossOsArchive: true
+      - uses: actions/cache/restore@v6
+        with:
+          path: handoff/macos-arm64
+          key: bridge-handoff-${{ github.run_id }}-macos-arm64-${{ github.run_attempt }}
+          restore-keys: bridge-handoff-${{ github.run_id }}-macos-arm64-
+          enableCrossOsArchive: true
+      - uses: actions/cache/restore@v6
+        with:
+          path: handoff/macos-x64
+          key: bridge-handoff-${{ github.run_id }}-macos-x64-${{ github.run_attempt }}
+          restore-keys: bridge-handoff-${{ github.run_id }}-macos-x64-
+          enableCrossOsArchive: true
+      - uses: actions/cache/restore@v6
+        with:
+          path: handoff/linux-x64-deb
+          key: bridge-handoff-${{ github.run_id }}-linux-x64-deb-${{ github.run_attempt }}
+          restore-keys: bridge-handoff-${{ github.run_id }}-linux-x64-deb-
+          enableCrossOsArchive: true
+      - uses: actions/cache/restore@v6
+        with:
+          path: handoff/linux-arm64-deb
+          key: bridge-handoff-${{ github.run_id }}-linux-arm64-deb-${{ github.run_attempt }}
+          restore-keys: bridge-handoff-${{ github.run_id }}-linux-arm64-deb-
+          enableCrossOsArchive: true
+      - name: Assemble and validate the release manifest
+        run: |
+          mkdir -p dist/bridge/release dist/bridge/installers
+          ls -R handoff
+          cp handoff/*/release/*.json dist/bridge/release/
+          cp handoff/*/installers/* dist/bridge/installers/
+          node scripts/bridge/release-manifest.mjs --tag "${{ needs.plan.outputs.tag }}"
+          (cd dist/bridge/installers && sha256sum * > SHA256SUMS)
+          cat dist/bridge/release/framely-bridge-release.json
+      - uses: actions/upload-artifact@v7
+        with:
+          name: framely-bridge-release
+          path: |
+            dist/bridge/installers/*
+            dist/bridge/release/framely-bridge-release.json
+          retention-days: 3
+        # A convenience copy only; a full artifact store must never stop the release.
+        continue-on-error: true
+      - name: Publish the GitHub Release
+        if: needs.plan.outputs.publish == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.plan.outputs.tag }}
+          REPLACE: ${{ needs.plan.outputs.replace }}
+        run: |
+          RELEASE_REPO="$(node scripts/bridge/contract.mjs BRIDGE_RELEASE_REPO)"
+          [[ -n "$RELEASE_REPO" ]] || { echo "could not read BRIDGE_RELEASE_REPO"; exit 1; }
+          # Releases are published here and nowhere else: a copy of this repository publishes nothing in Framely's name.
+          [[ "$RELEASE_REPO" == "$GITHUB_REPOSITORY" ]] || { echo "::error::this repository is $GITHUB_REPOSITORY; Framely Bridge releases belong to $RELEASE_REPO"; exit 1; }
+          echo "publishing $TAG to $RELEASE_REPO"
+          if gh release view "$TAG" --repo "$RELEASE_REPO" >/dev/null 2>&1; then
+            # Only a manual run that asked for it may re-publish a version that is already out.
+            [[ "$REPLACE" == "true" ]] || { echo "::error::$TAG already exists and replace_existing was not set; bump the version."; exit 1; }
+            gh release upload "$TAG" --repo "$RELEASE_REPO" --clobber dist/bridge/installers/* dist/bridge/release/framely-bridge-release.json
+          else
+            # A draft first, with every file; only then published and marked latest - so the site
+            # never sees a "latest" release whose manifest or installers are still uploading.
+            gh release create "$TAG" --repo "$RELEASE_REPO" --draft --title "Framely Bridge $TAG" --notes "Framely Bridge installers. Install from inside Framely, so the right installer is chosen and the installation is verified; every file's SHA-256 is in SHA256SUMS and in framely-bridge-release.json. Third-party software and licences: the licenses folder installed with the Bridge." dist/bridge/installers/* dist/bridge/release/framely-bridge-release.json
+            gh release edit "$TAG" --repo "$RELEASE_REPO" --draft=false --latest
+          fi
+          echo "https://github.com/$RELEASE_REPO/releases/tag/$TAG"
+      - name: Check that the release is the latest
+        if: needs.plan.outputs.publish == 'true'
+        env:
+          TAG: ${{ needs.plan.outputs.tag }}
+        run: |
+          VERSION="${TAG#bridge-v}"
+          # The address comes from the contract (shared/bridge.ts), never typed twice.
+          MANIFEST="$(node scripts/bridge/contract.mjs BRIDGE_RELEASE_MANIFEST_URL)"
+          read_version() { curl -sfL --max-time 20 "$1" | node -e "let s='';process.stdin.on('data',d=>s+=d).on('end',()=>{try{const j=JSON.parse(s);console.log((j.release??j).version??'')}catch{console.log('')}})"; }
+          # 1. The official "latest" manifest - what every download link follows.
+          seen=""
+          for attempt in $(seq 1 30); do
+            seen="$(read_version "$MANIFEST")"
+            [[ "$seen" == "$VERSION" ]] && break
+            sleep 10
+          done
+          [[ "$seen" == "$VERSION" ]] || { echo "::error::the latest release manifest says '${seen:-nothing}', expected $VERSION ($MANIFEST)"; exit 1; }
+          echo "latest manifest: $seen"

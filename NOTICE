@@ -1,0 +1,8 @@
+Framely Bridge
+Copyright 2026 The Framely authors
+
+This product is licensed under the Apache License, Version 2.0 (LICENSE).
+
+Installations of Framely Bridge include third-party programs (yt-dlp, FFmpeg, whisper.cpp), Node.js, and npm
+packages compiled into the executable, each under its own licence. Their notices and licence texts are installed with
+it, in the licenses folder (THIRD-PARTY.txt lists them).

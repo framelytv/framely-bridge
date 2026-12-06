@@ -1,0 +1,4 @@
+{
+  "$comment": "Framely Bridge's own version, independent of the Framely app's. Bump it when the Bridge's behaviour changes: patch for fixes, minor for new capabilities, major for breaking changes. A push to main with a version that has no release yet publishes one.",
+  "version": "1.9.1"
+}

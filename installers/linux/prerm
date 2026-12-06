@@ -1,0 +1,4 @@
+#!/bin/sh
+# A running Bridge is stopped before its files go.
+pkill -x framely-bridge 2>/dev/null || true
+exit 0

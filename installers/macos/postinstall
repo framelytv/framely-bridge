@@ -1,0 +1,24 @@
+#!/bin/bash
+# After the files are in place: verify the bundled components against the
+# install manifest (a mismatch fails the installation), register the launch
+# agent for the person who is signed in, and start the Bridge so Framely
+# can detect it without a sign-out.
+set -u
+APP="/Applications/Framely Bridge"
+if ! "$APP/framely-bridge" --verify; then
+  echo "Framely Bridge could not verify its installed components." >&2
+  exit 1
+fi
+CONSOLE_USER="$(stat -f %Su /dev/console 2>/dev/null || true)"
+if [[ -z "$CONSOLE_USER" || "$CONSOLE_USER" == "root" ]]; then
+  echo "No signed-in user; the launch agent will be registered at the next sign-in." >&2
+  exit 0
+fi
+CONSOLE_UID="$(id -u "$CONSOLE_USER")"
+HOME_DIR="$(dscl . -read "/Users/$CONSOLE_USER" NFSHomeDirectory | awk '{print $2}')"
+AGENTS="$HOME_DIR/Library/LaunchAgents"
+mkdir -p "$AGENTS"
+cp "$APP/com.framely.bridge.plist" "$AGENTS/com.framely.bridge.plist"
+chown "$CONSOLE_USER" "$AGENTS/com.framely.bridge.plist"
+launchctl bootstrap "gui/$CONSOLE_UID" "$AGENTS/com.framely.bridge.plist" 2>/dev/null || launchctl kickstart -k "gui/$CONSOLE_UID/com.framely.bridge" 2>/dev/null || true
+exit 0
