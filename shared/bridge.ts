@@ -312,13 +312,11 @@ export const BRIDGE_RELEASE_REPO = 'framelytv/framely-bridge';
 /** Where the written source offer in the Bridge's notices sends a request for source code. */
 export const SOURCE_REQUEST_ADDRESS = 'contact@framely.tv';
 /**
- * Where releases were published before they moved here. The releases made
- * there came with the repository, but their manifests still name it, so it is
- * accepted until a release from here is out. Nothing else is, and the list is
- * pinned like the location itself.
+ * Every location installers and release notes may come from. One today; if
+ * releases ever move again, the new location joins this list until a release
+ * from there is out, then the old one leaves it. Pinned like the location.
  */
-export const BRIDGE_RELEASE_PREVIOUS_REPO = 'fluffybeean/framely-releases';
-export const BRIDGE_RELEASE_REPOS: readonly string[] = [BRIDGE_RELEASE_REPO, BRIDGE_RELEASE_PREVIOUS_REPO];
+export const BRIDGE_RELEASE_REPOS: readonly string[] = [BRIDGE_RELEASE_REPO];
 export const BRIDGE_RELEASE_DOWNLOAD_PREFIX = `https://github.com/${BRIDGE_RELEASE_REPO}/releases/download/`;
 export const BRIDGE_RELEASE_DOWNLOAD_PREFIXES: readonly string[] = BRIDGE_RELEASE_REPOS.map((repo) => `https://github.com/${repo}/releases/download/`);
 export const BRIDGE_RELEASE_MANIFEST_URL = `https://github.com/${BRIDGE_RELEASE_REPO}/releases/latest/download/framely-bridge-release.json`;

@@ -8,7 +8,7 @@
  */
 
 import { describe, expect, it } from 'vitest';
-import { BRIDGE_RELEASE_DOWNLOAD_PREFIX, BRIDGE_RELEASE_PREVIOUS_REPO, BRIDGE_RELEASE_REPO, compareVersions, parseBridgeRelease, resolveBridgeTarget } from '../shared/bridge.js';
+import { BRIDGE_RELEASE_DOWNLOAD_PREFIX, BRIDGE_RELEASE_REPO, BRIDGE_RELEASE_REPOS, compareVersions, parseBridgeRelease, resolveBridgeTarget } from '../shared/bridge.js';
 
 const PREFIX = BRIDGE_RELEASE_DOWNLOAD_PREFIX;
 
@@ -56,19 +56,16 @@ describe('the release manifest parser', () => {
     }
   });
 
-  it('after the move, still accepts the location releases came from (their manifests name it) - and nothing near either', () => {
-    const moved = sample();
-    const next = `https://github.com/${BRIDGE_RELEASE_PREVIOUS_REPO}/releases/download/`;
-    (moved.platforms as Record<string, Record<string, unknown>>)['windows-x64']!.installer = `${next}bridge-v1.2.0/FramelyBridge-1.2.0-windows-x64.exe`;
-    moved.notes = `https://github.com/${BRIDGE_RELEASE_PREVIOUS_REPO}/releases/tag/bridge-v1.2.0`;
-    expect(parseBridgeRelease(moved).platforms['windows-x64']?.installer.startsWith(next)).toBe(true);
-    for (const installer of ['https://github.com/framelytv/other/releases/download/x/FramelyBridge-1.2.0-windows-x64.exe', 'https://github.com/fluffybeean/framely-releases-evil/releases/download/x/FramelyBridge-1.2.0-windows-x64.exe', 'https://github.com/fluffybeean/other/releases/download/x/FramelyBridge-1.2.0-windows-x64.exe', 'https://github.com/framelytv/framely-bridge-evil/releases/download/x/FramelyBridge-1.2.0-windows-x64.exe', 'https://github.com/framelytv-evil/framely-bridge/releases/download/x/FramelyBridge-1.2.0-windows-x64.exe']) {
+  it('accepts one release location only - a location releases came from before, or one near it, is refused', () => {
+    expect(BRIDGE_RELEASE_REPOS).toEqual([BRIDGE_RELEASE_REPO]);
+    for (const installer of ['https://github.com/someone/framely-releases/releases/download/x/FramelyBridge-1.2.0-windows-x64.exe', 'https://github.com/framelytv/other/releases/download/x/FramelyBridge-1.2.0-windows-x64.exe', 'https://github.com/framelytv/framely-bridge-evil/releases/download/x/FramelyBridge-1.2.0-windows-x64.exe', 'https://github.com/framelytv-evil/framely-bridge/releases/download/x/FramelyBridge-1.2.0-windows-x64.exe']) {
       const raw = sample();
       (raw.platforms as Record<string, Record<string, unknown>>)['windows-x64']!.installer = installer;
       expect(() => parseBridgeRelease(raw), installer).toThrow(/refused/);
     }
-    // A location set for a test is the only one accepted.
-    expect(() => parseBridgeRelease(moved, PREFIX)).toThrow(/refused/);
+    const oldNotes = sample();
+    oldNotes.notes = 'https://github.com/someone/framely-releases/releases/tag/bridge-v1.2.0';
+    expect(() => parseBridgeRelease(oldNotes)).toThrow(/refused/);
   });
 
   it('refuses a filename that does not match the installer, a bad checksum, an unknown target, a foreign notes page, another schema', () => {
