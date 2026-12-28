@@ -29,7 +29,8 @@ import fs from 'node:fs';
 import http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
-import { BRIDGE_PORT, BRIDGE_RELEASE_MANIFEST_URL, BRIDGE_RELEASE_REPO } from '../../shared/bridge.js';
+import { listenOnFirst, portTrouble } from './listen.js';
+import { BRIDGE_PORT, BRIDGE_PORTS, BRIDGE_RELEASE_MANIFEST_URL, BRIDGE_RELEASE_REPO } from '../../shared/bridge.js';
 import { INSTALL_MANIFEST_NAME, installDir, installState, instanceId, readInstallManifest } from './install.js';
 
 const LOG_LIMIT_BYTES = 1024 * 1024;
@@ -224,14 +225,16 @@ async function main(): Promise<void> {
   const { loadKept } = await import('../services/reviewKeeping.js');
   const { startSending } = await import('../services/reviewSending.js');
   const config = loadBaseConfig();
-  const port = config.port || BRIDGE_PORT;
-
+  // A port somebody chose is the only one tried; its own has others to go to.
+  const ports = config.port && config.port !== BRIDGE_PORT ? [config.port] : BRIDGE_PORTS;
   const dataDir = config.dataDir ?? bridgeDataDir();
   fs.mkdirSync(dataDir, { recursive: true });
   const stateFile = path.join(dataDir, 'bridge.json');
   const host = '127.0.0.1';
 
-  const other = await bridgeOnPort(port);
+  const found = (await Promise.all(ports.map(async (port) => ({ port, bridge: await bridgeOnPort(port) })))).filter((one) => one.bridge);
+  // This installation itself, wherever it got to; else another one, which Framely would find instead of it.
+  const { port, bridge: other } = found.find((one) => one.bridge!.instance === instanceId()) ?? found[0] ?? { port: ports[0]!, bridge: null };
   if (other && other.instance === instanceId()) {
     console.log(`Framely Bridge is already running on 127.0.0.1:${port} (process ${other.pid}); this copy exits.`);
     return;
@@ -252,28 +255,23 @@ async function main(): Promise<void> {
   }
 
   const server = http.createServer(createBridgeApp());
-  server.on('error', (error: NodeJS.ErrnoException) => {
+  let actualPort: number;
+  try {
+    actualPort = await listenOnFirst(server, ports, host, (refused, next, code) => console.warn(`Port ${refused} can't be had (${code}); trying ${next}.`));
+  } catch (error) {
     // Said in the state file too, so the tray can name the cause instead of showing a bare error.
-    if (error.code === 'EADDRINUSE') {
-      const message = `Port ${port} is taken by another program, so Framely cannot reach the Bridge. Close that program, then restart Framely Bridge.`;
-      console.error(message);
-      writeState(stateFile, { ...base, state: 'error', reason: 'port-in-use', message });
-    } else {
-      console.error('Framely Bridge could not start:', error);
-      writeState(stateFile, { ...base, state: 'error', reason: 'start-failed', message: 'Framely Bridge could not start. The log has the details.' });
-    }
+    const trouble = portTrouble(error, ports);
+    console.error('Framely Bridge could not start:', error, trouble.message);
+    writeState(stateFile, { ...base, state: 'error', ...trouble });
     process.exitCode = 1;
-  });
-  server.listen(port, host, () => {
-    // The port actually bound, not the one asked for: the tray shows what is true.
-    const address = server.address();
-    const actualPort = typeof address === 'object' && address ? address.port : port;
-    writeState(stateFile, { ...base, port: actualPort, state: 'running' });
-    // Reviews kept available from this computer: looked at now, and only those the person said may go on by themselves.
-    startSending();
-    void loadKept();
-    console.log(`Framely Bridge ${config.buildInfo.version} (${config.buildInfo.build}) listening on ${host}:${actualPort}; tools ${process.env.FRAMELY_BRIDGE_TOOLS ? 'bundled' : 'from this computer'}; installation ${verification ? (verification.ok ? 'verified' : 'DAMAGED') : 'unpackaged'}`);
-  });
+    return;
+  }
+  server.on('error', (error) => console.error('Framely Bridge:', error));
+  writeState(stateFile, { ...base, port: actualPort, state: 'running' });
+  // Reviews kept available from this computer: looked at now, and only those the person said may go on by themselves.
+  startSending();
+  void loadKept();
+  console.log(`Framely Bridge ${config.buildInfo.version} (${config.buildInfo.build}) listening on ${host}:${actualPort}; tools ${process.env.FRAMELY_BRIDGE_TOOLS ? 'bundled' : 'from this computer'}; installation ${verification ? (verification.ok ? 'verified' : 'DAMAGED') : 'unpackaged'}`);
 
   const stop = (): void => {
     writeState(stateFile, { ...base, state: 'stopped' });

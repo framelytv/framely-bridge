@@ -31,7 +31,14 @@ export const BRIDGE_TRUSTED_ORIGINS: readonly string[] = ['https://framely.tv', 
 
 /** Where the Bridge listens, on the loopback interface only. */
 export const BRIDGE_PORT = 8741;
+/**
+ * Where it goes when the computer won't let it have that one, in this order. Windows sets whole stretches of ports aside
+ * for its own networking, different ones after each restart, and refuses them to every program; these are far apart, so
+ * that no one stretch holds them all. The page looks in the same places, and nowhere else.
+ */
+export const BRIDGE_PORTS: readonly number[] = [BRIDGE_PORT, 18741, 28741, 38741];
 export const BRIDGE_ORIGIN = `http://127.0.0.1:${BRIDGE_PORT}`;
+export const BRIDGE_ORIGINS: readonly string[] = BRIDGE_PORTS.map((port) => `http://127.0.0.1:${port}`);
 
 /**
  * The header every request from the browser carries. Browsers send custom
