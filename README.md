@@ -18,11 +18,14 @@ computer and checks the installation afterwards. This repository is its complete
   page.)
 - **Does a fixed set of things:** look up a supported video link, import it (download, then copy or convert it into
   a file the browser can play), fetch its caption tracks, encode an MP3 from audio the page sends, transcribe speech,
-  and read or write inside workspace folders you approved in this computer's own folder dialog. There is no endpoint
+  read or write inside workspace folders you approved in this computer's own folder dialog, and, if you turn on Review
+  Hosting, offer the one finished video you handed it to the people the review names. There is no endpoint
   that runs a command, reads an arbitrary file or lists your disk.
 - **Runs its tools with fixed arguments.** Links are checked against the supported platforms before yt-dlp sees them;
   FFmpeg's arguments are built from a short list of known formats.
-- **Sends nothing anywhere.** No telemetry, no usage reporting, no update checks of its own. The only thing it downloads by
+- **Sends nothing anywhere unless you host a review.** Review Hosting is off until you use it. While it is on, the Bridge
+  asks the review's address, outwards, who may have the copy, and sends it to those browsers over WebRTC, encrypted from
+  end to end. Nothing can open a connection to the Bridge's own address from outside. Otherwise: no telemetry, no usage reporting, no update checks of its own. The only thing it downloads by
   itself is a speech model, and only when you add speech-to-text (pinned by address, size and SHA-256).
 - **Keeps nothing it does not need.** Imports happen in a temporary workspace that is emptied after each job and at
   every start. Its log has paths and statuses, never a link.

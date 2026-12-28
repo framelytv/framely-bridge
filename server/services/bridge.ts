@@ -43,6 +43,7 @@ import { AppError } from '../lib/errors.js';
 import { autostartRegistered, installState, platformName } from '../bridge/install.js';
 import { detectDependencies } from './deps.js';
 import { mp3Encoder } from './mp3.js';
+import { canKeepReviews } from './reviewKeeping.js';
 import { availableEncoders, proxyTranscodeOptions, transcodeToEditable } from './transcode.js';
 import { addVideo, getCaptionText } from './videos.js';
 import { downloadCaptionText, downloadToFile, fetchMetadata } from './ytdlp.js';
@@ -130,7 +131,7 @@ export async function bridgeCapabilities(): Promise<BridgeCapabilities> {
     tools: { ytDlp: tool('yt-dlp'), ffmpeg: tool('ffmpeg') },
     workspace: { available: workspace },
     maxBytes: BRIDGE_MAX_BYTES,
-    features: [...BRIDGE_FEATURES, ...(uninstallWindowAvailable(install.manifest !== null) ? (['uninstall-window'] as const) : []), ...((await mp3Encoder()) ? (['mp3'] as const) : []), ...(whisperCommand() ? (['speech'] as const) : [])],
+    features: [...BRIDGE_FEATURES, ...(uninstallWindowAvailable(install.manifest !== null) ? (['uninstall-window'] as const) : []), ...((await mp3Encoder()) ? (['mp3'] as const) : []), ...(whisperCommand() ? (['speech'] as const) : []), ...(canKeepReviews() ? (['keep-reviews'] as const) : [])],
     transcode: await availableEncoders().then((encoders) => ({ available: encoders.length > 0, encoders })),
     components: install.manifest?.components.map((component) => ({ id: component.id, version: component.version, licence: component.licence ?? null })),
     install: {

@@ -25,6 +25,10 @@
  *   GET  /bridge/workspaces/:id/list ?dir=   …/stat ?path=   …/file ?path= (Range)
  *   POST /bridge/workspaces/:id/write ?path=  (body: the file)   …/remove ?path=   …/token
  *   GET  /bridge/workspaces/:id/media ?path=&t=   a file for a video element, with a token (Range)
+ *   GET  /bridge/reviews              Review Hosting: whether it is on, and what is kept (feature `keep-reviews`)
+ *   POST /bridge/reviews/hosting      { on }: all of it on, or off
+ *   POST /bridge/reviews              keep one copy of a review available from this computer
+ *   GET  /bridge/reviews/:id          how it is; POST …/copy (its bytes), …/pause, …/resume, …/again { again }, …/stop
  *   (paths: relative to the folder, checked and kept inside it - server/services/bridgeWorkspaces.ts)
  *
  * Nothing general: no command, no path, no argument crosses this API.
@@ -53,6 +57,7 @@ import { createMemoryRateLimiter } from '../lib/memoryRateLimit.js';
 import { CAPTION_LANG_RE } from '../../shared/timeline/captionFormats.js';
 import { installState, instanceId, readInstallManifest } from '../bridge/install.js';
 import { approvedWorkspaces, forgetWorkspace, listFolder, mediaToken, pickWorkspace, publicWorkspace, readFile, removeFile, statFile, tokenAllows, workspaceById, writeFile } from '../services/bridgeWorkspaces.js';
+import { canKeepReviews, hostingNow, keptReview, offerReview, orderOf, pauseReview, resumeReview, setAgain, setHosting, stopReview, takeCopy } from '../services/reviewKeeping.js';
 import {
   acceptedLink,
   bridgeCapabilities,
@@ -191,6 +196,8 @@ bridgeRouter.get(
       port: req.socket.localPort ?? config.port,
       lastAppRequestAt,
       activeImports: active,
+      // Review Hosting, for the tray: whether it is on and what is hosted. Never a key, never a path.
+      hosting: canKeepReviews() ? await hostingNow() : null,
       profile: capabilities.profile ?? null,
       tools: { ytDlp: capabilities.tools.ytDlp, ffmpeg: capabilities.tools.ffmpeg },
       transcode: capabilities.transcode ?? null,
@@ -552,3 +559,25 @@ bridgeRouter.post('/bridge/workspaces/:id/remove', workspaceLimiter.middleware, 
   await removeFile(workspace, req.query.path);
   res.json({ removed: true });
 }));
+
+/* ---------- Review Hosting: reviews kept available from this computer (services/reviewKeeping.ts) ---------- */
+
+/** A page looks at one while its window is open; the tray, when it is used. */
+const reviewLimiter = createMemoryRateLimiter({ name: 'bridge-reviews', limit: 120, windowMs: 60_000, keyBy: () => 'bridge' });
+bridgeRouter.use(BRIDGE_ROUTES.reviews, reviewLimiter.middleware, (_req, res, next) => { res.setHeader('Cache-Control', 'no-store'); next(); });
+bridgeRouter.get(BRIDGE_ROUTES.reviews, asyncHandler(async (_req, res) => void res.json({ hosting: await hostingNow() })));
+bridgeRouter.post(BRIDGE_ROUTES.hosting, asyncHandler(async (req, res) => {
+  const { on } = (req.body ?? {}) as { on?: unknown };
+  if (typeof on !== 'boolean') throw new AppError('Say on or off.', { code: 'invalid-request', status: 400 });
+  res.json({ hosting: await setHosting(on) });
+}));
+bridgeRouter.post(BRIDGE_ROUTES.reviews, asyncHandler(async (req, res) => void res.status(201).json({ review: await offerReview(orderOf((req.body ?? {}) as Record<string, unknown>)) })));
+bridgeRouter.get(`${BRIDGE_ROUTES.reviews}/:id`, asyncHandler(async (req, res) => void res.json({ review: await keptReview(String(req.params.id)) })));
+bridgeRouter.post(`${BRIDGE_ROUTES.reviews}/:id/copy`, asyncHandler(async (req, res) => {
+  if (!/^application\/octet-stream\b/i.test(String(req.headers['content-type'] ?? ''))) throw new AppError('Send the copy as it is.', { code: 'unsupported-type', status: 415 });
+  res.json({ review: await takeCopy(String(req.params.id), req) });
+}));
+bridgeRouter.post(`${BRIDGE_ROUTES.reviews}/:id/pause`, asyncHandler(async (req, res) => void res.json({ review: await pauseReview(String(req.params.id)) })));
+bridgeRouter.post(`${BRIDGE_ROUTES.reviews}/:id/resume`, asyncHandler(async (req, res) => void res.json({ review: await resumeReview(String(req.params.id)) })));
+bridgeRouter.post(`${BRIDGE_ROUTES.reviews}/:id/again`, asyncHandler(async (req, res) => void res.json({ review: await setAgain(String(req.params.id), (req.body as { again?: unknown } | undefined)?.again === true) })));
+bridgeRouter.post(`${BRIDGE_ROUTES.reviews}/:id/stop`, asyncHandler(async (req, res) => { await stopReview(String(req.params.id)); res.json({ stopped: true }); }));

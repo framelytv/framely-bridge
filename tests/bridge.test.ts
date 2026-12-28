@@ -206,7 +206,7 @@ describe('the Bridge over HTTP', () => {
       expect(typeof status.uptimeSec).toBe('number');
       // "Connected" is honest: the product's page spoke to it moments ago.
       expect(Date.now() - (status.lastAppRequestAt as number)).toBeLessThan(10_000);
-      expect(Object.keys(status).sort()).toEqual(['activeImports', 'build', 'components', 'development', 'host', 'install', 'instance', 'lastAppRequestAt', 'name', 'pid', 'port', 'profile', 'startedAt', 'tools', 'transcode', 'uptimeSec', 'version']);
+      expect(Object.keys(status).sort()).toEqual(['activeImports', 'build', 'components', 'development', 'host', 'hosting', 'install', 'instance', 'lastAppRequestAt', 'name', 'pid', 'port', 'profile', 'startedAt', 'tools', 'transcode', 'uptimeSec', 'version']);
       expect(reply.body).not.toMatch(/hunter2|secret|cookies|proxy\.example|Users|AppData/i);
     } finally {
       for (const [key, value] of Object.entries(before)) {

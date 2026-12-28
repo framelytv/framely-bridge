@@ -1,6 +1,6 @@
 {
   "name": "framely-bridge",
-  "version": "1.9.1",
+  "version": "1.10.0",
   "private": true,
   "description": "Framely Bridge: the local companion that imports media from a link for Framely, on your own computer.",
   "license": "Apache-2.0",
@@ -17,7 +17,8 @@
     "release-manifest": "node scripts/bridge/release-manifest.mjs"
   },
   "dependencies": {
-    "express": "^4.21.2"
+    "express": "^4.21.2",
+    "werift": "0.29.4"
   },
   "devDependencies": {
     "@types/express": "^4.17.21",

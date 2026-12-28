@@ -221,6 +221,8 @@ async function main(): Promise<void> {
   const { loadBaseConfig } = await import('../lib/baseConfig.js');
   const { createBridgeApp } = await import('./app.js');
   const { cleanWorkspace } = await import('../services/bridge.js');
+  const { loadKept } = await import('../services/reviewKeeping.js');
+  const { startSending } = await import('../services/reviewSending.js');
   const config = loadBaseConfig();
   const port = config.port || BRIDGE_PORT;
 
@@ -267,6 +269,9 @@ async function main(): Promise<void> {
     const address = server.address();
     const actualPort = typeof address === 'object' && address ? address.port : port;
     writeState(stateFile, { ...base, port: actualPort, state: 'running' });
+    // Reviews kept available from this computer: looked at now, and only those the person said may go on by themselves.
+    startSending();
+    void loadKept();
     console.log(`Framely Bridge ${config.buildInfo.version} (${config.buildInfo.build}) listening on ${host}:${actualPort}; tools ${process.env.FRAMELY_BRIDGE_TOOLS ? 'bundled' : 'from this computer'}; installation ${verification ? (verification.ok ? 'verified' : 'DAMAGED') : 'unpackaged'}`);
   });
 

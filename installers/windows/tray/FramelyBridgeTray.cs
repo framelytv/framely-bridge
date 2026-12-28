@@ -475,15 +475,93 @@ namespace Framely.Bridge.Tray
             // closed again here. Filled when the menu opens, from workspaces.json in the Bridge's settings folder.
             workspacesItem = new ToolStripMenuItem("Workspace folders");
             menu.Items.Add(workspacesItem);
+            // Review Hosting (server/services/reviewKeeping.ts): what this computer keeps available, as the Bridge last told it.
+            hostingItem = new ToolStripMenuItem("Review Hosting");
+            menu.Items.Add(hostingItem);
             menu.Items.Add("Check for updates…", null, delegate { CheckForUpdates(); });
             menu.Items.Add("Uninstall Framely Bridge…", null, delegate { OpenUninstall(); });
             menu.Items.Add(new ToolStripSeparator());
             menu.Items.Add("Quit Framely Bridge", null, delegate { Quit(false); });
-            menu.Opening += delegate { RefreshMenu(); RefreshWorkspaces(); };
+            menu.Opening += delegate { RefreshMenu(); RefreshWorkspaces(); RefreshHosting(); };
             return menu;
         }
 
         ToolStripMenuItem workspacesItem;
+        ToolStripMenuItem hostingItem;
+        HostingForm hostingForm;
+
+        /// What the running Bridge says of Review Hosting; null when it isn't running or can't do it.
+        public Dictionary<string, object> Hosting { get { return last.Live != null && IsOurs(last.Live) ? Json.Obj(last.Live, "hosting") : null; } }
+
+        public void ShowHosting()
+        {
+            if (hostingForm == null || hostingForm.IsDisposed) hostingForm = new HostingForm(delegate { return Hosting; }, TellReview, OpenApp);
+            hostingForm.Render();
+            hostingForm.Show();
+            if (hostingForm.WindowState == FormWindowState.Minimized) hostingForm.WindowState = FormWindowState.Normal;
+            hostingForm.Activate();
+        }
+
+        void RefreshHosting()
+        {
+            if (hostingItem == null) return;
+            var items = hostingItem.DropDownItems;
+            items.Clear();
+            items.Add("Open Review Hosting…", null, delegate { ShowHosting(); });
+            var hosting = Hosting;
+            if (hosting == null) { items.Add(new ToolStripMenuItem("Start Framely Bridge to use it") { Enabled = false }); return; }
+            bool on = Json.Str(hosting, "on") == "True";
+            items.Add(new ToolStripMenuItem("Host reviews from this computer", null, delegate { TellReview(null, "hosting", on ? "{\"on\":false}" : "{\"on\":true}"); }) { Checked = on });
+            items.Add(new ToolStripSeparator());
+            var list = HostingForm.Reviews(hosting);
+            if (list.Count == 0) { items.Add(new ToolStripMenuItem("No reviews are kept here") { Enabled = false }); return; }
+            foreach (var entry in list)
+            {
+                string id = Json.Str(entry, "id");
+                string title = Json.Str(entry, "title") ?? "A review";
+                string state = Json.Str(entry, "state");
+                // "&" would underline the letter after it.
+                var item = new ToolStripMenuItem(title.Replace("&", "&&"));
+                item.DropDownItems.Add(new ToolStripMenuItem(HostingForm.StateWords(entry)) { Enabled = false });
+                item.DropDownItems.Add(new ToolStripSeparator());
+                if (state == "on" || state == "asking") item.DropDownItems.Add("Pause", null, delegate { TellReview(id, "pause", ""); });
+                if (state == "paused") item.DropDownItems.Add("Resume", null, delegate { TellReview(id, "resume", ""); });
+                item.DropDownItems.Add("Stop and delete the copy here…", null, delegate { if (HostingForm.AskStop(title)) TellReview(id, "stop", ""); });
+                items.Add(item);
+            }
+        }
+
+        /// One word about one review, or about hosting as a whole (no id), to the Bridge on this computer; what came of it is read back at the next look.
+        void TellReview(string id, string what, string body)
+        {
+            string url = "http://" + info.Host + ":" + Port + "/bridge/reviews/" + (id == null ? "" : Uri.EscapeDataString(id) + "/") + what;
+            ThreadPool.QueueUserWorkItem(delegate
+            {
+                bool done = false;
+                try
+                {
+                    var request = (HttpWebRequest)WebRequest.Create(url);
+                    request.Proxy = null;
+                    request.Method = "POST";
+                    request.ContentType = "application/json";
+                    request.Timeout = 20000;
+                    byte[] bytes = Encoding.UTF8.GetBytes(body);
+                    request.ContentLength = bytes.Length;
+                    using (var stream = request.GetRequestStream()) stream.Write(bytes, 0, bytes.Length);
+                    using (var response = (HttpWebResponse)request.GetResponse()) done = response.StatusCode == HttpStatusCode.OK;
+                }
+                catch { }
+                try
+                {
+                    ui.BeginInvoke((MethodInvoker)delegate
+                    {
+                        if (!done) MessageBox.Show("Framely Bridge did not answer, so nothing was changed. Try again, or quit Framely Bridge to stop everything it shares.", "Framely Bridge", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                        Poll();
+                    });
+                }
+                catch { }
+            });
+        }
 
         string WorkspacesFile()
         {
@@ -671,6 +749,7 @@ namespace Framely.Bridge.Tray
                 icon.ShowBalloonTip(6000, "Framely Bridge", ErrorMessage ?? "Framely Bridge is not running.", ToolTipIcon.Warning);
             RefreshMenu();
             if (form != null && form.Visible) form.Render();
+            if (hostingForm != null && !hostingForm.IsDisposed && hostingForm.Visible) hostingForm.Render();
         }
 
         public int Port
@@ -760,12 +839,14 @@ namespace Framely.Bridge.Tray
                 icon.Icon = stateIcons[state];
                 RefreshMenu();
                 if (form != null && form.Visible) form.Render();
+                if (hostingForm != null && !hostingForm.IsDisposed && hostingForm.Visible) hostingForm.Render();
             }
             catch (Exception e)
             {
                 state = BridgeState.Error;
                 operationError = "Framely Bridge could not be started: " + e.Message;
                 if (form != null && form.Visible) form.Render();
+                if (hostingForm != null && !hostingForm.IsDisposed && hostingForm.Visible) hostingForm.Render();
             }
         }
 
@@ -829,6 +910,7 @@ namespace Framely.Bridge.Tray
             icon.Icon = stateIcons[state];
             RefreshMenu();
             if (form != null && form.Visible) form.Render();
+            if (hostingForm != null && !hostingForm.IsDisposed && hostingForm.Visible) hostingForm.Render();
             ThreadPool.QueueUserWorkItem(delegate
             {
                 string failure = null;
@@ -1087,6 +1169,7 @@ namespace Framely.Bridge.Tray
             stop.Click += delegate { tray.StopBridge(true); };
             restart.Click += delegate { tray.RestartBridge(); };
             controlRow.Controls.Add(Btn("Open Framely", delegate { tray.OpenApp(); }));
+            controlRow.Controls.Add(Btn("Review Hosting…", delegate { tray.ShowHosting(); }));
             root.Controls.Add(controlRow);
 
             root.Controls.Add(new Label { Text = "Checks", Font = new Font("Segoe UI Semibold", 9.5f), AutoSize = true, Margin = Dpi.Pad(0, 12, 0, 2) });
@@ -1285,6 +1368,161 @@ namespace Framely.Bridge.Tray
                 MessageBox.Show("Diagnostics copied. They contain versions, status and folder locations - no passwords, cookies, keys or tokens.", "Framely Bridge", MessageBoxButtons.OK, MessageBoxIcon.Information);
             }
             catch { }
+        }
+    }
+
+    /// Review Hosting: whether this computer keeps reviews available, each one it keeps, and every way to stop it. It asks
+    /// for what it shows and says what was pressed through what it is given, so it can be tried on its own
+    /// (tests/ReviewHostingHarness.cs).
+    class HostingForm : Form
+    {
+        public delegate void Teller(string id, string what, string body);
+        readonly Func<Dictionary<string, object>> look;
+        readonly Teller tell;
+        readonly Label status = new Label();
+        readonly CheckBox on = new CheckBox();
+        readonly FlowLayoutPanel list = new FlowLayoutPanel();
+        readonly Label room = new Label();
+        string drawn;
+
+        public HostingForm(Func<Dictionary<string, object>> look, Teller tell, Action openFramely)
+        {
+            this.look = look;
+            this.tell = tell;
+            Text = "Framely Bridge: Review Hosting";
+            Icon = Icon.FromHandle(Icons.Draw(32, null).GetHicon());
+            Font = new Font("Segoe UI", 9f);
+            FormBorderStyle = FormBorderStyle.FixedDialog;
+            MaximizeBox = false;
+            StartPosition = FormStartPosition.CenterScreen;
+            ClientSize = Dpi.Size(560, 640);
+            BackColor = SystemColors.Window;
+            var root = new FlowLayoutPanel { Dock = DockStyle.Fill, FlowDirection = FlowDirection.TopDown, WrapContents = false, AutoScroll = true, Padding = Dpi.Pad(16, 14, 16, 12) };
+            Controls.Add(root);
+            root.Controls.Add(new Label { Text = "Review Hosting", Font = new Font("Segoe UI Semibold", 13f), AutoSize = true, Margin = Dpi.Pad(0, 0, 0, 2) });
+            root.Controls.Add(Words("A backup for when you're away: a review stays available from this computer while no page of yours is open. Only people you let save a copy can have it, and only while this computer is on, awake and online.", 0, 8));
+            on.Text = "Host reviews from this computer";
+            on.AutoSize = true;
+            on.AutoCheck = false;
+            on.Click += delegate { tell(null, "hosting", on.Checked ? "{\"on\":false}" : "{\"on\":true}"); };
+            root.Controls.Add(on);
+            status.AutoSize = true; status.MaximumSize = Dpi.Size(500, 0); status.Margin = Dpi.Pad(0, 6, 0, 6);
+            root.Controls.Add(status);
+            list.FlowDirection = FlowDirection.TopDown; list.WrapContents = false; list.AutoSize = true; list.Margin = Dpi.Pad(0, 0, 0, 0);
+            root.Controls.Add(list);
+            room.AutoSize = true; room.ForeColor = SystemColors.GrayText; room.Margin = Dpi.Pad(0, 6, 0, 0);
+            root.Controls.Add(room);
+            root.Controls.Add(Words("A guest's browser and this computer can see each other's network address, unless the review goes through a relay only. Nothing else on this computer can be reached. To keep a review here, open it in Framely, press People, then Connecting.", 8, 8));
+            var row = new FlowLayoutPanel { AutoSize = true, Margin = Dpi.Pad(0, 2, 0, 0) };
+            var open = new Button { Text = "Open Framely", AutoSize = true };
+            open.Click += delegate { openFramely(); };
+            var close = new Button { Text = "Close", AutoSize = true };
+            close.Click += delegate { Close(); };
+            row.Controls.Add(open);
+            row.Controls.Add(close);
+            root.Controls.Add(row);
+        }
+
+        static Label Words(string text, int above, int below)
+        {
+            return new Label { Text = text, AutoSize = true, MaximumSize = Dpi.Size(500, 0), ForeColor = SystemColors.GrayText, Margin = Dpi.Pad(0, above, 0, below), UseMnemonic = false };
+        }
+
+        public static List<Dictionary<string, object>> Reviews(Dictionary<string, object> hosting)
+        {
+            var all = new List<Dictionary<string, object>>();
+            object raw = null;
+            if (hosting != null) hosting.TryGetValue("reviews", out raw);
+            var items = raw as System.Collections.ArrayList;
+            if (items == null) return all;
+            foreach (object one in items)
+            {
+                var entry = one as Dictionary<string, object>;
+                if (Json.Str(entry, "id") != null) all.Add(entry);
+            }
+            return all;
+        }
+
+        public static string Bytes(long? bytes)
+        {
+            double b = bytes ?? 0;
+            var c = System.Globalization.CultureInfo.InvariantCulture;
+            return b >= 1e9 ? (b / 1e9).ToString("0.0", c) + " GB" : b >= 1e6 ? (b / 1e6).ToString(b >= 1e7 ? "0" : "0.0", c) + " MB" : Math.Max(1, Math.Round(b / 1000)).ToString(c) + " KB";
+        }
+
+        public static string StateWords(Dictionary<string, object> entry)
+        {
+            long going = Json.Num(entry, "going") ?? 0;
+            return going > 0 ? "Going to " + (going == 1 ? "somebody" : going + " people") + " now" : Json.Str(entry, "words") ?? "";
+        }
+
+        public static bool AskStop(string title)
+        {
+            return MessageBox.Show("\"" + title + "\" stops being available from this computer, and the copy Framely Bridge made of it is deleted. The review itself, and your own files, are not changed.", "Stop and delete the copy", MessageBoxButtons.OKCancel, MessageBoxIcon.Question) == DialogResult.OK;
+        }
+
+        static string People(Dictionary<string, object> entry)
+        {
+            object raw = null;
+            entry.TryGetValue("people", out raw);
+            var items = raw as System.Collections.ArrayList;
+            if (items == null || items.Count == 0) return "Nobody may save it now";
+            var names = new List<string>();
+            foreach (object one in items) names.Add(Convert.ToString(one, System.Globalization.CultureInfo.InvariantCulture));
+            return "For " + string.Join(", ", names.ToArray());
+        }
+
+        public void Render()
+        {
+            var hosting = look();
+            string print = hosting == null ? "none" : new JavaScriptSerializer().Serialize(new object[] { Json.Str(hosting, "on"), Reviews(hosting), Bytes(Json.Num(hosting, "free")) });
+            // Drawn again only when something is different: a press is never lost to a redraw every few seconds.
+            if (print == drawn) return;
+            drawn = print;
+            bool can = hosting != null;
+            bool hosts = can && Json.Str(hosting, "on") == "True";
+            on.Enabled = can;
+            on.Checked = hosts;
+            var reviews = Reviews(hosting);
+            status.Text = !can ? "Framely Bridge isn't running, so nothing is available from here. Start it from the icon's menu."
+                : reviews.Count == 0 ? (hosts ? "On, with no reviews kept here yet." : "Off. It comes on when you keep a review available from Framely, or here.")
+                : hosts ? "On. These are kept on this computer:" : "Off. Nothing is sent. These copies stay here until you delete them:";
+            list.SuspendLayout();
+            while (list.Controls.Count > 0) list.Controls[0].Dispose();
+            foreach (var entry in reviews) list.Controls.Add(Row(entry, hosts));
+            list.ResumeLayout();
+            room.Text = reviews.Count == 0 ? "" : "The copies take " + Bytes(Json.Num(hosting, "used")) + (Json.Num(hosting, "free").HasValue ? ", with " + Bytes(Json.Num(hosting, "free")) + " free." : ".");
+        }
+
+        Control Row(Dictionary<string, object> entry, bool hosts)
+        {
+            string id = Json.Str(entry, "id");
+            string title = Json.Str(entry, "title") ?? "A review";
+            string state = Json.Str(entry, "state");
+            bool again = Json.Str(entry, "again") == "True";
+            var box = new FlowLayoutPanel { FlowDirection = FlowDirection.TopDown, WrapContents = false, AutoSize = true, MinimumSize = Dpi.Size(500, 0), Padding = Dpi.Pad(10, 8, 10, 8), Margin = Dpi.Pad(0, 0, 0, 8), BorderStyle = BorderStyle.FixedSingle };
+            box.Controls.Add(new Label { Text = title, AutoSize = true, MaximumSize = Dpi.Size(476, 0), Font = new Font("Segoe UI Semibold", 9.5f), UseMnemonic = false });
+            box.Controls.Add(new Label { Text = StateWords(entry), AutoSize = true, MaximumSize = Dpi.Size(476, 0), ForeColor = state == "on" ? Color.FromArgb(0x1f, 0x8a, 0x50) : SystemColors.ControlText, UseMnemonic = false });
+            DateTime until;
+            string day = DateTime.TryParse(Json.Str(entry, "until"), System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.None, out until) ? "Until " + until.ToLocalTime().ToString("d MMMM, HH:mm") + ". " : "";
+            long sent = Json.Num(entry, "sent") ?? 0;
+            box.Controls.Add(new Label { Text = People(entry) + ". " + day + Bytes(Json.Num(entry, "bytes")) + (sent > 0 ? ", sent " + Bytes(sent) + " of at most " + Bytes(Json.Num(entry, "mostSent")) + "." : ", not sent yet."), AutoSize = true, MaximumSize = Dpi.Size(476, 0), ForeColor = SystemColors.GrayText, UseMnemonic = false });
+            var go = new CheckBox { Text = "Go on after this computer restarts", Checked = again, AutoCheck = false, AutoSize = true };
+            go.Click += delegate { tell(id, "again", again ? "{\"again\":false}" : "{\"again\":true}"); };
+            box.Controls.Add(go);
+            var row = new FlowLayoutPanel { AutoSize = true, Margin = Dpi.Pad(0, 2, 0, 0) };
+            if (hosts && (state == "on" || state == "asking")) row.Controls.Add(Press("Pause", delegate { tell(id, "pause", ""); }));
+            if (hosts && state == "paused") row.Controls.Add(Press("Resume", delegate { tell(id, "resume", ""); }));
+            row.Controls.Add(Press("Stop and delete the copy…", delegate { if (AskStop(title)) tell(id, "stop", ""); }));
+            box.Controls.Add(row);
+            return box;
+        }
+
+        static Button Press(string text, EventHandler onClick)
+        {
+            var b = new Button { Text = text, AutoSize = true };
+            b.Click += onClick;
+            return b;
         }
     }
 

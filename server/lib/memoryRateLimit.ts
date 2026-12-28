@@ -32,12 +32,23 @@ export function clientAddress(req: Request): string {
 }
 
 /** The middleware around any `take`: 429 with Retry-After when it says wait. */
+/** Told the limiter's name (never the key) when a request is refused, so refusals can be counted. Set by the web server. */
+let limitedObserver: ((name: string) => void) | null = null;
+export function observeRateLimits(observer: ((name: string) => void) | null): void {
+  limitedObserver = observer;
+}
+
 export function limiterMiddleware(options: RateLimitOptions, take: (key: string) => Promise<number>) {
   return (req: Request, res: Response, next: NextFunction): void => {
     const key = options.keyBy ? options.keyBy(req) : clientAddress(req);
     take(key)
       .then((wait) => {
         if (wait > 0) {
+          try {
+            limitedObserver?.(options.name);
+          } catch {
+            // Counting never changes the answer.
+          }
           res.setHeader('Retry-After', String(Math.ceil(wait / 1000)));
           next(new AppError('Too many attempts. Please wait a moment and try again.', { code: 'rate-limited', status: 429 }));
           return;

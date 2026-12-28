@@ -197,6 +197,9 @@ async function bundle() {
 /** The npm packages compiled into the executable, from the bundle's own record of its inputs. */
 let npmPackages = [];
 
+/** Packages that ship no licence of their own: its text, as their source has it. */
+const UNPACKED = { werift: 'legal/texts/werift-MIT.txt' };
+
 /**
  * licenses/NPM-PACKAGES.txt: every npm package the bundle took code from - its name, version, licence and the whole
  * licence text it ships - so the executable carries its dependencies' notices.
@@ -218,6 +221,7 @@ function writeNpmNotices(metafile) {
     const licenceFile = files.find((name) => /^(licen[cs]e|copying)(\.|$)/i.test(name));
     const licence = typeof manifest.license === 'string' ? manifest.license : manifest.license?.type ?? 'see its licence text';
     let text = licenceFile ? fs.readFileSync(path.join(dir, licenceFile), 'utf8').trim() : null;
+    if (!text && UNPACKED[manifest.name]) text = fs.readFileSync(path.join(root, UNPACKED[manifest.name]), 'utf8').trim();
     if (!text) {
       // A few packages keep their licence in the README's "License" section instead of a file of its own.
       const readme = files.find((name) => /^readme(\.|$)/i.test(name));
@@ -225,6 +229,8 @@ function writeNpmNotices(metafile) {
       if (!section) throw new Error(`${manifest.name} ${manifest.version} ships no licence text: its notice cannot be included`);
       text = `(from its README)\n\n${section}`;
     }
+    // What it took from others, where it says so in a file of its own.
+    for (const name of files.filter((one) => /^third.?party.*\.(txt|md)$/i.test(one))) text += `\n\n--- ${name}\n\n${fs.readFileSync(path.join(dir, name), 'utf8').trim()}`;
     entries.push({ name: manifest.name, version: manifest.version, licence, text });
   }
   npmPackages = entries;

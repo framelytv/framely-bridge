@@ -96,10 +96,14 @@ export const BRIDGE_ROUTES = {
   workspaceRemove: (id: string) => `/bridge/workspaces/${encodeURIComponent(id)}/remove`,
   workspaceToken: (id: string) => `/bridge/workspaces/${encodeURIComponent(id)}/token`,
   workspaceMedia: (id: string) => `/bridge/workspaces/${encodeURIComponent(id)}/media`,
+  /** Copies of a review kept available from this computer (feature `keep-reviews`, shared/keeping.ts), by id. */
+  reviews: '/bridge/reviews',
+  hosting: '/bridge/reviews/hosting',
+  review: (id: string, what: '' | 'copy' | 'pause' | 'resume' | 'again' | 'stop' = '') => `/bridge/reviews/${encodeURIComponent(id)}${what && `/${what}`}`,
 } as const;
 
 /** What this Bridge can do beyond protocol 1's import, so an older Bridge is recognised rather than guessed at. */
-export type BridgeFeature = 'probe' | 'quality' | 'captions' | 'proxy' | 'uninstall-window' | 'mp3' | 'speech' | 'workspaces';
+export type BridgeFeature = 'probe' | 'quality' | 'captions' | 'proxy' | 'uninstall-window' | 'mp3' | 'speech' | 'workspaces' | 'keep-reviews';
 /** Always present; `uninstall-window`, `mp3` and `speech` are added by an installation that has them (capabilities). */
 export const BRIDGE_FEATURES: readonly BridgeFeature[] = ['probe', 'quality', 'captions', 'proxy', 'workspaces'];
 

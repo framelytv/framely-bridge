@@ -113,7 +113,8 @@ export interface TranscriptionResult {
   /** The language Whisper heard (the one asked for, or the one it detected). */
   language: string | null;
   model: SpeechModelId;
-  cues: TranscriptionCue[];
+  /** Each word's measured time; null where what wrote it down measured only whole stretches (the browser's own Whisper). */
+  cues: Array<Omit<TranscriptionCue, 'words'> & { words: CaptionWord[] | null }>;
 }
 
 /* ---------- Whisper's output, as captions ---------- */

@@ -92,3 +92,10 @@ export function timestampForFilename(seconds: number): string {
 function pad(value: number, width: number): string {
   return String(value).padStart(width, '0');
 }
+
+/**
+ * Seconds a frame may say it starts after the moment it is there for, and still be the one shown then. Many files (every
+ * WebM) keep their times in thousandths: the frame for 0.0667 says 0.067. Without this the one before would be shown, and
+ * everything that picks a frame by its time has to pick the same one.
+ */
+export const FRAME_SLACK = 1.5e-3;
