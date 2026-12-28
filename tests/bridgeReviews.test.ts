@@ -254,7 +254,13 @@ describe('Review Hosting', () => {
     const spoken: string[] = [];
     const send = vi.spyOn(dgram.Socket.prototype, 'send').mockImplementation(function (this: dgram.Socket, ...args: unknown[]) { spoken.push(args.filter((one) => typeof one === 'string').join(' ')); });
     const found: string[] = [];
-    const lookup = vi.spyOn(dns, 'lookup').mockImplementation(((name: string, ...rest: unknown[]) => { found.push(name); (rest.at(-1) as (error: Error) => void)(new Error('not in a test')); }) as unknown as typeof dns.lookup);
+    // An address needs no finding: some versions of Node still ask (22 does as a socket is opened, 24 doesn't).
+    const lookup = vi.spyOn(dns, 'lookup').mockImplementation(((name: string, ...rest: unknown[]) => {
+      const answer = rest.at(-1) as (error: Error | null, address?: string, family?: number) => void;
+      if (net.isIP(name)) return answer(null, name, net.isIP(name));
+      found.push(name);
+      answer(new Error('not in a test'));
+    }) as unknown as typeof dns.lookup);
     process.env.FRAMELY_BRIDGE_TEST_ADDRESS = '127.0.0.1';
     try {
       (await import('../server/services/reviewSending.js')).startSending();
@@ -274,6 +280,41 @@ describe('Review Hosting', () => {
       kept.provideSender(sender);
     }
   }, 30_000);
+  it('sends the whole copy to somebody the review names, over real WebRTC', async () => {
+    process.env.FRAMELY_BRIDGE_TEST_ADDRESS = '127.0.0.1';
+    const { RTCPeerConnection: Line } = await import('werift');
+    const line = new Line({ iceServers: [], iceUseDefaultStunServer: false, iceInterfaceAddresses: { udp4: '127.0.0.1' } });
+    const parts: Buffer[] = [];
+    const words: string[] = [];
+    line.ondatachannel = ({ channel }) => {
+      channel.onmessage = ({ data }) => {
+        if (typeof data !== 'string') { parts.push(Buffer.from(data)); return; }
+        const { kind } = JSON.parse(data) as { kind: string };
+        words.push(kind);
+        if (kind === 'file') channel.send(JSON.stringify({ kind: 'ready' }));
+        if (kind === 'end') channel.send(JSON.stringify({ kind: 'whole' }));
+      };
+    };
+    try {
+      (await import('../server/services/reviewSending.js')).startSending();
+      const join = (notes: Array<{ id: number; body: string }>) => yes({ joins: [{ id: 'd_3', route: 'direct', notes, ways: { servers: [], seconds: null } }], next: 0.3 });
+      answers = join([]);
+      const id = await share();
+      const said = (): Array<{ description?: { type: 'offer'; sdp: string } }> => asked.flatMap((one) => one.tell).map((one) => JSON.parse(one.body) as { description?: { type: 'offer'; sdp: string } });
+      await vi.waitFor(() => { expect(said().some((one) => one.description)).toBe(true); }, { timeout: 10_000 });
+      await line.setRemoteDescription(said().find((one) => one.description)!.description!);
+      await line.setLocalDescription(await line.createAnswer());
+      answers = join([{ id: 1, body: JSON.stringify({ description: { type: 'answer', sdp: line.localDescription!.sdp } }) }]);
+      await vi.waitFor(() => { expect(words).toContain('end'); }, { timeout: 20_000 });
+      expect(words).toEqual(['file', 'end']);
+      expect(Buffer.concat(parts).equals(COPY)).toBe(true);
+      await call('DELETE', `/bridge/reviews/${id}`);
+    } finally {
+      delete process.env.FRAMELY_BRIDGE_TEST_ADDRESS;
+      await line.close();
+      kept.provideSender(sender);
+    }
+  }, 45_000);
   it('counts only what was read of a copy that stopped part way', async () => {
     const id = await share({ mostSent: COPY.length + 70_000 });
     const stream = await kept.openCopy(id);
