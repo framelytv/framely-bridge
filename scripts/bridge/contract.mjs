@@ -27,7 +27,7 @@ export async function loadContract() {
   const file = path.join(dir, 'bridge.mjs');
   try {
     fs.writeFileSync(file, result.outputFiles[0].text);
-    return await import(pathToFileURL(file).href);
+    return await import(/* @vite-ignore */ pathToFileURL(file).href);
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });
   }

@@ -46,6 +46,7 @@ import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 import { loadContract } from './contract.mjs';
 import { programsToSign, signWindowsPrograms } from './sign.mjs';
+import { buildVstHost } from './vst-host.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 // Framely Bridge's version (bridge/version.json).
@@ -381,7 +382,7 @@ async function stageTools() {
   fs.rmSync(toolsDir, { recursive: true, force: true });
   fs.mkdirSync(toolsDir, { recursive: true });
   fs.mkdirSync(licensesDir, { recursive: true });
-  const staged = { 'yt-dlp': [], ffmpeg: [], whisper: [] };
+  const staged = { 'yt-dlp': [], ffmpeg: [], whisper: [], vst: [] };
 
   const ytDlp = tools['yt-dlp'].artifacts[target];
   if (!ytDlp) throw new Error(`no yt-dlp artifact pinned for ${target}`);
@@ -429,6 +430,7 @@ async function stageTools() {
     fs.writeFileSync(path.join(licensesDir, 'FFmpeg-GPLv3.txt'), await fetchText(tools.ffmpeg.gplText));
   }
   await stageWhisper(toolsDir, licensesDir, staged);
+  if (target === 'windows-x64') await stageVstHost(toolsDir, licensesDir, staged);
   fs.writeFileSync(path.join(licensesDir, 'NODE-LICENSE.txt'), await fetchText(`https://raw.githubusercontent.com/nodejs/node/v${process.versions.node}/LICENSE`));
   fs.writeFileSync(
     path.join(licensesDir, 'THIRD-PARTY.txt'),
@@ -447,6 +449,9 @@ async function stageTools() {
       `whisper.cpp ${tools.whisper.version} (whisper-cli) - ${tools.whisper.licence} - ${tools.whisper.source}`,
       `  ${tools.whisper.notice}`,
       '',
+      ...(staged.vst.length ? [`VST 3 SDK ${tools.vst3sdk.version} (compiled into framely-vst-host, Framely's own program that opens VST 3 plugins) - ${tools.vst3sdk.licence} - https://github.com/steinbergmedia/vst3sdk`, '  Copyright (c) Steinberg Media Technologies GmbH. VST is a registered trademark of Steinberg Media Technologies GmbH. Its licence text: VST3-SDK-LICENSE.txt.', ''] : []),
+      'Sound engines (experimental; downloaded only when the person adds one, never included): audio.cpp - Apache-2.0 - https://github.com/0xShug0/audio.cpp; ACE-Step 1.5 - MIT - https://github.com/ace-step/ACE-Step-1.5; sa3.cpp - MIT - https://github.com/betweentwomidnights/sa3.cpp. Stable Audio Open Small is under the Stability AI Community License, accepted by the person with Stability AI and fetched by them.',
+      '',
       `Speech models (downloaded only when the person adds speech-to-text, never included): OpenAI Whisper - MIT - https://github.com/openai/whisper`,
       '',
       `Node.js ${process.versions.node} - MIT - https://nodejs.org (compiled into the Bridge executable, with Framely's code in it, its icon and version resource replaced, and its signature removed or replaced by Framely's)`,
@@ -461,6 +466,25 @@ async function stageTools() {
   );
   log('tools', `yt-dlp ${tools['yt-dlp'].version}, FFmpeg ${tools.ffmpeg.version}, whisper.cpp ${tools.whisper.version}, licences in licenses/`);
   return staged;
+}
+
+/**
+ * Framely's own VST 3 host, compiled here from native/vst-host into tools/vst/. It is part of the Bridge's own component
+ * in the install manifest, not one of its own: a Bridge that is already installed reads the release's list of components
+ * and would not know a new one. A build machine without a C++ compiler can leave it out with --skip-vst (never a release).
+ */
+async function stageVstHost(toolsDir, licensesDir, staged) {
+  if (flag('--skip-vst')) {
+    log('tools', 'left out: the VST 3 host (--skip-vst)');
+    return;
+  }
+  const built = await buildVstHost({ out: path.join(work, 'vst-host'), work: path.join(work, 'vst3'), arch: 'x64', log: (line) => log('vst', line) });
+  const to = path.join(toolsDir, 'vst', path.basename(built.host));
+  fs.mkdirSync(path.dirname(to), { recursive: true });
+  fs.copyFileSync(built.host, to);
+  fs.copyFileSync(built.licence, path.join(licensesDir, 'VST3-SDK-LICENSE.txt'));
+  staged.vst.push(to);
+  log('tools', `VST 3 host (SDK ${tools.vst3sdk.version}): ${Math.round(fs.statSync(to).size / 1024)} kB in tools/vst/`);
 }
 
 /**
@@ -523,7 +547,7 @@ function writeManifest(exe, tray, staged) {
   const licensesDir = path.join(out, 'licenses');
   const licenceFiles = fs.existsSync(licensesDir) ? fs.readdirSync(licensesDir).map((name) => path.join(licensesDir, name)) : [];
   const components = [
-    { id: 'bridge', version: pkg.version, files: [fileEntry(exe), ...(tray ? [fileEntry(tray)] : []), ...licenceFiles.filter((f) => f.endsWith('THIRD-PARTY.txt')).map(fileEntry)], source: `https://github.com/${CONTRACT.BRIDGE_RELEASE_REPO}/tree/${gitSha()}` },
+    { id: 'bridge', version: pkg.version, files: [fileEntry(exe), ...(tray ? [fileEntry(tray)] : []), ...licenceFiles.filter((f) => /(^|[\\/])(THIRD-PARTY|VST3-SDK-LICENSE)\.txt$/.test(f)).map(fileEntry), ...(staged?.vst ?? []).map(fileEntry)], source: `https://github.com/${CONTRACT.BRIDGE_RELEASE_REPO}/tree/${gitSha()}` },
     { id: 'node', version: process.versions.node, files: licenceFiles.filter((f) => f.endsWith('NODE-LICENSE.txt')).map(fileEntry), source: `https://github.com/nodejs/node/releases/tag/v${process.versions.node}`, licence: 'MIT' },
   ];
   if (staged) {

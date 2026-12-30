@@ -29,6 +29,7 @@
  *   POST /bridge/reviews/hosting      { on }: all of it on, or off
  *   POST /bridge/reviews              keep one copy of a review available from this computer
  *   GET  /bridge/reviews/:id          how it is; POST …/copy (its bytes), …/pause, …/resume, …/again { again }, …/stop
+ *   …    /bridge/plugins, /bridge/engines   VST 3 plugins and local sound engines (routes/bridgeSound.ts)
  *   (paths: relative to the folder, checked and kept inside it - server/services/bridgeWorkspaces.ts)
  *
  * Nothing general: no command, no path, no argument crosses this API.
@@ -48,6 +49,7 @@ import path from 'node:path';
 import { Router, type NextFunction, type Request, type Response } from 'express';
 import { BRIDGE_REQUEST_HEADER, BRIDGE_ROUTES, MAX_IMPORT_CAPTIONS, MAX_MP3_INPUT_BYTES, type BridgeCaptionRequest } from '../../shared/bridge.js';
 import { encodeMp3 } from '../services/mp3.js';
+import { addSoundRoutes } from './bridgeSound.js';
 import { cancelModelInstall, cancelTranscription, installModel, removeModel, speechStatus, startTranscription, transcriptionJob, transcriptionResult } from '../services/speech.js';
 import { isQualityChoice } from '../../shared/importQuality.js';
 import { loadBaseConfig } from '../lib/baseConfig.js';
@@ -154,6 +156,7 @@ function originGate(req: Request, res: Response, next: NextFunction): void {
 }
 
 bridgeRouter.use('/bridge', originGate);
+addSoundRoutes(bridgeRouter);
 
 bridgeRouter.get('/bridge/health', (_req, res) => {
   const config = loadBaseConfig();

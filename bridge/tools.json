@@ -66,5 +66,16 @@
       "macos-arm64": { "build": "installers/macos/build-whisper.sh" },
       "macos-x64": { "build": "installers/macos/build-whisper.sh" }
     }
+  },
+  "vst3sdk": {
+    "$comment": "Not a program that is shipped: the source scripts/bridge/vst-host.mjs compiles into framely-vst-host.exe (Windows).",
+    "version": "3.8.1_build_84",
+    "licence": "MIT",
+    "source": "https://github.com/steinbergmedia/vst3sdk/tree/v3.8.1_build_84",
+    "parts": [
+      { "file": "vst3_base.zip", "folder": "vst3_base-3.8.1_build_84", "as": "base", "url": "https://github.com/steinbergmedia/vst3_base/archive/refs/tags/v3.8.1_build_84.zip", "sha256": "29351f8728200e76e3345d6ef89eea28e076a64defabdd012e300501bf37082a" },
+      { "file": "vst3_pluginterfaces.zip", "folder": "vst3_pluginterfaces-3.8.1_build_84", "as": "pluginterfaces", "url": "https://github.com/steinbergmedia/vst3_pluginterfaces/archive/refs/tags/v3.8.1_build_84.zip", "sha256": "1822ab6940b9b3be9a95b58b758710c7ac564c74ec0ec820fd8140639413fe8b" },
+      { "file": "vst3_public_sdk.zip", "folder": "vst3_public_sdk-3.8.1_build_84", "as": "public.sdk", "url": "https://github.com/steinbergmedia/vst3_public_sdk/archive/refs/tags/v3.8.1_build_84.zip", "sha256": "2ca2323ec1af3e9a5543cca76054618aae16b8a0ac34d23bfe764e0c3fed7948" }
+    ]
   }
 }

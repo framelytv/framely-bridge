@@ -92,6 +92,31 @@ export const BRIDGE_ROUTES = {
   transcription: (id: string) => `/bridge/transcribe/${encodeURIComponent(id)}`,
   transcriptionResult: (id: string) => `/bridge/transcribe/${encodeURIComponent(id)}/result`,
   transcriptionCancel: (id: string) => `/bridge/transcribe/${encodeURIComponent(id)}/cancel`,
+  /**
+   * Local sound engines (feature `engines`, shared/engines.ts): what there is, adding and removing one the person asked
+   * for, the computer's own file window for files they bring, and making a sound from a short typed brief.
+   */
+  engines: '/bridge/engines',
+  engineInstall: (id: string) => `/bridge/engines/${encodeURIComponent(id)}/install`,
+  engineInstallCancel: (id: string) => `/bridge/engines/${encodeURIComponent(id)}/install/cancel`,
+  engineFiles: (id: string) => `/bridge/engines/${encodeURIComponent(id)}/files`,
+  engineRemove: (id: string) => `/bridge/engines/${encodeURIComponent(id)}/remove`,
+  engineMake: '/bridge/engines/make',
+  engineJob: (id: string) => `/bridge/engines/jobs/${encodeURIComponent(id)}`,
+  engineJobResult: (id: string) => `/bridge/engines/jobs/${encodeURIComponent(id)}/result`,
+  engineJobCancel: (id: string) => `/bridge/engines/jobs/${encodeURIComponent(id)}/cancel`,
+  /**
+   * VST 3 plugins (feature `plugins`, shared/plugins.ts): looking for them when asked, allowing one, what it can be set
+   * to, its own window, and putting a sound through it. Plugins go by id; where they are is never said.
+   */
+  plugins: '/bridge/plugins',
+  pluginsLook: '/bridge/plugins/look',
+  pluginStates: '/bridge/plugins/states',
+  pluginState: (id: string) => `/bridge/plugins/states/${encodeURIComponent(id)}`,
+  pluginJobs: '/bridge/plugins/jobs',
+  pluginJob: (id: string, what: '' | 'sound' | 'result' | 'cancel' = '') => `/bridge/plugins/jobs/${encodeURIComponent(id)}${what && `/${what}`}`,
+  pluginWindow: (id: string, what: '' | 'close' = '') => `/bridge/plugins/windows/${encodeURIComponent(id)}${what && `/${what}`}`,
+  plugin: (id: string, what: 'allow' | 'describe' | 'window') => `/bridge/plugins/one/${encodeURIComponent(id)}/${what}`,
   /** Workspace folders (feature `workspaces`, server/services/bridgeWorkspaces.ts): approved folders, by id. */
   workspaces: '/bridge/workspaces',
   workspacePick: '/bridge/workspaces/pick',
@@ -110,7 +135,7 @@ export const BRIDGE_ROUTES = {
 } as const;
 
 /** What this Bridge can do beyond protocol 1's import, so an older Bridge is recognised rather than guessed at. */
-export type BridgeFeature = 'probe' | 'quality' | 'captions' | 'proxy' | 'uninstall-window' | 'mp3' | 'speech' | 'workspaces' | 'keep-reviews';
+export type BridgeFeature = 'probe' | 'quality' | 'captions' | 'proxy' | 'uninstall-window' | 'mp3' | 'speech' | 'workspaces' | 'keep-reviews' | 'engines' | 'plugins';
 /** Always present; `uninstall-window`, `mp3` and `speech` are added by an installation that has them (capabilities). */
 export const BRIDGE_FEATURES: readonly BridgeFeature[] = ['probe', 'quality', 'captions', 'proxy', 'workspaces'];
 

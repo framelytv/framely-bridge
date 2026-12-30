@@ -1,6 +1,6 @@
 {
   "name": "framely-bridge",
-  "version": "1.10.1",
+  "version": "1.11.0",
   "private": true,
   "description": "Framely Bridge: the local companion that imports media from a link for Framely, on your own computer.",
   "license": "Apache-2.0",

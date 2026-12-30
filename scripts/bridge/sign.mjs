@@ -20,7 +20,7 @@ export function signCommand(template, file) {
 
 /** The programs a Windows install carries, each to be signed: the Bridge, its tray icon and the bundled tools. */
 export function programsToSign(exe, tray, staged) {
-  const tools = staged ? [...staged['yt-dlp'], ...staged.ffmpeg, ...(staged.whisper ?? [])] : [];
+  const tools = staged ? [...staged['yt-dlp'], ...staged.ffmpeg, ...(staged.whisper ?? []), ...(staged.vst ?? [])] : [];
   return [exe, ...(tray ? [tray] : []), ...tools].filter((file) => /\.exe$/i.test(file));
 }
 
