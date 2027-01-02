@@ -86,7 +86,7 @@ const YTDLP_RULES: Rule[] = [
   {
     code: 'bot-check',
     message:
-      'YouTube asked for sign-in verification, which Framely does not do. Try again later, or use a video file you have.',
+      'The site asked for sign-in verification, which Framely does not do. Try again later, or use a video file you have.',
     test: /sign in to confirm you.?re not a bot|confirm you.?re not a bot/i,
   },
   {
@@ -96,7 +96,7 @@ const YTDLP_RULES: Rule[] = [
   },
   {
     code: 'network',
-    message: 'Network problem while contacting YouTube. Check your connection.',
+    message: 'Network problem while contacting the site. Check your connection.',
     test: /unable to download|temporary failure in name resolution|connection reset|timed out|network is unreachable|getaddrinfo|ssl|certificate/i,
   },
   {
@@ -125,7 +125,7 @@ const FFMPEG_RULES: Rule[] = [
   },
   {
     code: 'network',
-    message: 'The connection to YouTube dropped while transferring media.',
+    message: 'The connection to the site dropped while transferring media.',
     test: /connection reset|end of file|server returned 40[0-9]|server returned 5[0-9][0-9]|error in the pull function|timed out/i,
   },
   {

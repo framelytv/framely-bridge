@@ -79,7 +79,7 @@ export function parseYouTubeUrl(input: string): ParsedUrl {
 
   const host = url.hostname.toLowerCase();
   if (!HOSTS.has(host)) {
-    return { ...base, reason: 'Only YouTube URLs are supported' };
+    return { ...base, reason: 'Framely can’t import from that site' };
   }
 
   const rawPlaylist = url.searchParams.get('list');
@@ -109,7 +109,7 @@ export function parseYouTubeUrl(input: string): ParsedUrl {
     };
   }
 
-  return { ...base, reason: 'No video or playlist id found in this URL' };
+  return { ...base, reason: 'That link does not point at a video' };
 }
 
 function extractVideoId(url: URL, host: string): string | null {
@@ -209,8 +209,8 @@ export function parseMediaUrl(input: string): ParsedMediaUrl {
   if (TIKTOK_HOSTS.has(host)) source = 'tiktok';
   else if (INSTAGRAM_HOSTS.has(host)) source = 'instagram';
   else if (X_HOSTS.has(host)) source = 'x';
-  if (!source) return { ...base, reason: 'Only YouTube, TikTok, Instagram and X links are supported' };
-  if (url.pathname === '/' || url.pathname === '') return { ...base, source, reason: 'That link does not point at a post' };
+  if (!source) return { ...base, reason: 'Framely can’t import from that site' };
+  if (url.pathname === '/' || url.pathname === '') return { ...base, source, reason: 'That link does not point at a video' };
 
   url.protocol = 'https:';
   url.hash = '';

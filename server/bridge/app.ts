@@ -9,6 +9,8 @@
  */
 
 import express from 'express';
+import { MAX_ASK_BYTES } from '../../shared/ai/assistant/bridge.js';
+import { BRIDGE_ROUTES } from '../../shared/bridge.js';
 import { loadBaseConfig } from '../lib/baseConfig.js';
 import { errorHandler, requestLog } from './http.js';
 import { bridgeRouter } from '../routes/bridge.js';
@@ -36,6 +38,8 @@ export function createBridgeApp(): express.Express {
     res.setHeader('Referrer-Policy', 'no-referrer');
     next();
   });
+  // One route takes more than a few words: a step of Framely AI's, with the project in outline and the talk so far.
+  app.use([BRIDGE_ROUTES.assistantThink, BRIDGE_ROUTES.assistantReady], express.json({ limit: MAX_ASK_BYTES }));
   app.use(express.json({ limit: '16kb' }));
   app.use(loopbackOnly);
   app.use(bridgeRouter);

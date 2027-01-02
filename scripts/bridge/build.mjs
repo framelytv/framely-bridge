@@ -452,6 +452,8 @@ async function stageTools() {
       ...(staged.vst.length ? [`VST 3 SDK ${tools.vst3sdk.version} (compiled into framely-vst-host, Framely's own program that opens VST 3 plugins) - ${tools.vst3sdk.licence} - https://github.com/steinbergmedia/vst3sdk`, '  Copyright (c) Steinberg Media Technologies GmbH. VST is a registered trademark of Steinberg Media Technologies GmbH. Its licence text: VST3-SDK-LICENSE.txt.', ''] : []),
       'Sound engines (experimental; downloaded only when the person adds one, never included): audio.cpp - Apache-2.0 - https://github.com/0xShug0/audio.cpp; ACE-Step 1.5 - MIT - https://github.com/ace-step/ACE-Step-1.5; sa3.cpp - MIT - https://github.com/betweentwomidnights/sa3.cpp. Stable Audio Open Small is under the Stability AI Community License, accepted by the person with Stability AI and fetched by them.',
       '',
+      'A bigger model for Framely AI (downloaded only when the person adds it, never included): Qwen3 8B - Apache-2.0 - https://huggingface.co/Qwen/Qwen3-8B-GGUF; run by llama.cpp and ggml b13865 - MIT, Copyright (c) The ggml authors - https://github.com/ggml-org/llama.cpp (the official build, with the LLVM OpenMP library - Apache-2.0 with LLVM Exceptions).',
+      '',
       `Speech models (downloaded only when the person adds speech-to-text, never included): OpenAI Whisper - MIT - https://github.com/openai/whisper`,
       '',
       `Node.js ${process.versions.node} - MIT - https://nodejs.org (compiled into the Bridge executable, with Framely's code in it, its icon and version resource replaced, and its signature removed or replaced by Framely's)`,

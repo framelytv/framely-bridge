@@ -49,6 +49,7 @@ import path from 'node:path';
 import { Router, type NextFunction, type Request, type Response } from 'express';
 import { BRIDGE_REQUEST_HEADER, BRIDGE_ROUTES, MAX_IMPORT_CAPTIONS, MAX_MP3_INPUT_BYTES, type BridgeCaptionRequest } from '../../shared/bridge.js';
 import { encodeMp3 } from '../services/mp3.js';
+import { addAssistantRoutes } from './bridgeAssistant.js';
 import { addSoundRoutes } from './bridgeSound.js';
 import { cancelModelInstall, cancelTranscription, installModel, removeModel, speechStatus, startTranscription, transcriptionJob, transcriptionResult } from '../services/speech.js';
 import { isQualityChoice } from '../../shared/importQuality.js';
@@ -157,6 +158,7 @@ function originGate(req: Request, res: Response, next: NextFunction): void {
 
 bridgeRouter.use('/bridge', originGate);
 addSoundRoutes(bridgeRouter);
+addAssistantRoutes(bridgeRouter);
 
 bridgeRouter.get('/bridge/health', (_req, res) => {
   const config = loadBaseConfig();

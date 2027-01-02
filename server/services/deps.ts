@@ -77,7 +77,7 @@ export async function requireTool(name: DependencyName): Promise<ResolvedTool> {
 
 function missingMessage(name: DependencyName): string {
   if (name === 'yt-dlp') {
-    return 'yt-dlp is not installed. It is required to read YouTube metadata and media.';
+    return 'yt-dlp is not installed. It is required to bring in videos from links.';
   }
   if (name === 'ffprobe') {
     return 'ffprobe is not installed. It ships with ffmpeg and is required to inspect media.';

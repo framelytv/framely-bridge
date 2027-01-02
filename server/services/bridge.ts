@@ -14,6 +14,7 @@
  * platform the Bridge accepts.
  */
 
+import { assistantAvailable } from './assistant.js';
 import { enginesAvailable, useEngineWorkspace } from './engines.js';
 import { sweepPlugins, usePluginWorkspace, vstHost } from './plugins.js';
 import { whisperCommand } from './speech.js';
@@ -133,7 +134,7 @@ export async function bridgeCapabilities(): Promise<BridgeCapabilities> {
     tools: { ytDlp: tool('yt-dlp'), ffmpeg: tool('ffmpeg') },
     workspace: { available: workspace },
     maxBytes: BRIDGE_MAX_BYTES,
-    features: [...BRIDGE_FEATURES, ...(uninstallWindowAvailable(install.manifest !== null) ? (['uninstall-window'] as const) : []), ...((await mp3Encoder()) ? (['mp3'] as const) : []), ...(whisperCommand() ? (['speech'] as const) : []), ...(canKeepReviews() ? (['keep-reviews'] as const) : []), ...(vstHost() ? (['plugins'] as const) : []), ...(enginesAvailable() ? (['engines'] as const) : [])],
+    features: [...BRIDGE_FEATURES, ...(uninstallWindowAvailable(install.manifest !== null) ? (['uninstall-window'] as const) : []), ...((await mp3Encoder()) ? (['mp3'] as const) : []), ...(whisperCommand() ? (['speech'] as const) : []), ...(canKeepReviews() ? (['keep-reviews'] as const) : []), ...(vstHost() ? (['plugins'] as const) : []), ...(enginesAvailable() ? (['engines'] as const) : []), ...(assistantAvailable() ? (['assistant'] as const) : [])],
     transcode: await availableEncoders().then((encoders) => ({ available: encoders.length > 0, encoders })),
     components: install.manifest?.components.map((component) => ({ id: component.id, version: component.version, licence: component.licence ?? null })),
     install: {

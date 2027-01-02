@@ -106,6 +106,18 @@ export const BRIDGE_ROUTES = {
   engineJobResult: (id: string) => `/bridge/engines/jobs/${encodeURIComponent(id)}/result`,
   engineJobCancel: (id: string) => `/bridge/engines/jobs/${encodeURIComponent(id)}/cancel`,
   /**
+   * Framely AI with a bigger model (feature `assistant`, shared/ai/assistant/bridge.ts): how it stands, adding and
+   * removing it, and one step of a request worked out. The page sends all of what is asked.
+   */
+  assistant: '/bridge/assistant',
+  assistantInstall: '/bridge/assistant/install',
+  assistantInstallCancel: '/bridge/assistant/install/cancel',
+  assistantRemove: '/bridge/assistant/remove',
+  assistantReady: '/bridge/assistant/ready',
+  assistantThink: '/bridge/assistant/think',
+  assistantThought: (id: string) => `/bridge/assistant/thoughts/${encodeURIComponent(id)}`,
+  assistantThoughtCancel: (id: string) => `/bridge/assistant/thoughts/${encodeURIComponent(id)}/cancel`,
+  /**
    * VST 3 plugins (feature `plugins`, shared/plugins.ts): looking for them when asked, allowing one, what it can be set
    * to, its own window, and putting a sound through it. Plugins go by id; where they are is never said.
    */
@@ -135,7 +147,7 @@ export const BRIDGE_ROUTES = {
 } as const;
 
 /** What this Bridge can do beyond protocol 1's import, so an older Bridge is recognised rather than guessed at. */
-export type BridgeFeature = 'probe' | 'quality' | 'captions' | 'proxy' | 'uninstall-window' | 'mp3' | 'speech' | 'workspaces' | 'keep-reviews' | 'engines' | 'plugins';
+export type BridgeFeature = 'probe' | 'quality' | 'captions' | 'proxy' | 'uninstall-window' | 'mp3' | 'speech' | 'workspaces' | 'keep-reviews' | 'engines' | 'plugins' | 'assistant';
 /** Always present; `uninstall-window`, `mp3` and `speech` are added by an installation that has them (capabilities). */
 export const BRIDGE_FEATURES: readonly BridgeFeature[] = ['probe', 'quality', 'captions', 'proxy', 'workspaces'];
 

@@ -81,7 +81,7 @@ async function ownFolder(record: EngineRecord): Promise<string | null> {
   return said.folder;
 }
 
-async function sizeOf(dir: string): Promise<number> {
+export async function sizeOf(dir: string): Promise<number> {
   let total = 0;
   for (const entry of await fs.readdir(dir, { withFileTypes: true }).catch(() => [])) {
     const full = path.join(dir, entry.name);
@@ -92,7 +92,7 @@ async function sizeOf(dir: string): Promise<number> {
 
 /* ---------- How things stand ---------- */
 
-interface Adding { received: number; total: number; doing: 'fetching' | 'checking' | 'opening'; abort: AbortController; over: Promise<void> }
+export interface Adding { received: number; total: number; doing: 'fetching' | 'checking' | 'opening'; abort: AbortController; over: Promise<void> }
 const adding = new Map<EngineId, Adding>();
 const problems = new Map<EngineId, string>();
 
@@ -135,7 +135,7 @@ const TRIES = 6;
 const QUIET_MS = 60_000;
 
 /** One pinned file, picked up where it was left if some of it is here already. */
-async function fetchFile(one: EngineDownload, to: string, now: Adding, before: number): Promise<void> {
+export async function fetchFile(one: Pick<EngineDownload, 'url' | 'bytes' | 'sha256'>, to: string, now: Adding, before: number): Promise<void> {
   const part = `${to}.part`;
   await fs.mkdir(path.dirname(to), { recursive: true });
   for (let attempt = 1; ; attempt += 1) {
@@ -191,17 +191,17 @@ async function fetchFile(one: EngineDownload, to: string, now: Adding, before: n
     }
   }
 }
-class Wrong extends Error {}
+export class Wrong extends Error {}
 
-/** Opens a checked zip with Windows' own tar, by its full path. */
-async function unzip(zip: string, into: string, signal: AbortSignal): Promise<void> {
+/** Opens a checked zip with Windows' own tar, by its full path: all of it, or only the files named. */
+export async function unzip(zip: string, into: string, signal: AbortSignal, only: readonly string[] = []): Promise<void> {
   await fs.mkdir(into, { recursive: true });
   const tar = path.join(process.env.SystemRoot ?? 'C:\\Windows', 'System32', 'tar.exe');
-  const result = await run(tar, ['-xf', zip, '-C', into], { timeoutMs: 300_000, signal });
+  const result = await run(tar, ['-xf', zip, '-C', into, ...only], { timeoutMs: 300_000, signal });
   if (result.code !== 0) throw new Error('its program could not be unpacked');
 }
 
-const gigabytes = (bytes: number): string => (bytes >= 1e9 ? `${(bytes / 1e9).toFixed(1)} GB` : `${Math.max(1, Math.round(bytes / 1e6))} MB`);
+export const gigabytes = (bytes: number): string => (bytes >= 1e9 ? `${(bytes / 1e9).toFixed(1)} GB` : `${Math.max(1, Math.round(bytes / 1e6))} MB`);
 
 /** Starts adding an engine the person said yes to. Answers at once; how it goes is in `enginesStatus`. */
 export async function installEngine(id: string): Promise<EnginesStatus> {
@@ -250,7 +250,7 @@ export async function installEngine(id: string): Promise<EnginesStatus> {
   return enginesStatus();
 }
 
-const clear = (dir: string): Promise<void> => fs.rm(dir, { recursive: true, force: true, maxRetries: 8, retryDelay: 200 }).catch(() => undefined);
+export const clear = (dir: string): Promise<void> => fs.rm(dir, { recursive: true, force: true, maxRetries: 8, retryDelay: 200 }).catch(() => undefined);
 
 export async function cancelEngineInstall(id: string): Promise<void> {
   const now = adding.get(need(id).id);
@@ -362,6 +362,9 @@ export async function makeSound(raw: unknown): Promise<EngineJob> {
   })();
   return viewOf(job);
 }
+
+/** Whether a sound is being made now: one heavy thing at a time (services/assistant.ts asks). */
+export const makingSound = (): boolean => [...jobs.values()].some((job) => job.view.status === 'making');
 
 export const engineJob = (id: string): EngineJob => viewOf(jobOf(id));
 

@@ -2,9 +2,12 @@
  * Media sources.
  *
  * A source is where a video comes from. Each one declares what it accepts and
- * how it is handled, so the UI can present every platform the same way while
- * being honest about what each one needs. Links are read with yt-dlp; local
- * files are read with ffprobe and served straight from disk.
+ * how it is handled. Links are read with yt-dlp; local files are read with
+ * ffprobe and served straight from disk.
+ *
+ * The screens never name the sites: a person pastes a link to a video, and
+ * Framely says whether it can bring it in (`IMPORT_WAYS`). The names here are
+ * for what is kept with something already imported, and for nothing else.
  */
 
 import { parseMediaUrl } from './url.js';
@@ -15,25 +18,36 @@ export interface MediaSourceInfo {
   id: SourceId;
   label: string;
   /** How the video gets in: a pasted link, or a file picked from disk. */
-  entry: 'link' | 'file';
-  /** Short description shown on the source tile. */
-  hint: string;
-  placeholder: string;
-  /** Example link shown when nothing has been pasted yet. */
-  example: string | null;
+  entry: ImportWay;
   /** Whether videos from this source are vertical by default. */
   vertical: boolean;
+}
+
+/** The two ways a video gets in, as the local app's Home offers them. */
+export type ImportWay = 'link' | 'file';
+
+export interface ImportWayInfo {
+  id: ImportWay;
+  label: string;
+  /** Short description shown on the tile. */
+  hint: string;
+  placeholder: string;
   /** What to expect, shown under the paste box. */
   note: string;
 }
 
+export const IMPORT_WAYS: readonly ImportWayInfo[] = [
+  { id: 'link', label: 'Video link', hint: 'Paste a link', placeholder: 'Paste a link to a video…', note: 'Public videos only. Chapters, captions and dubbed sound come along when the site offers them.' },
+  { id: 'file', label: 'Upload a file', hint: 'From this computer', placeholder: 'Choose a video file on this computer', note: 'MP4 and WebM preview in the browser; other containers can still be trimmed and exported.' },
+];
+
 export const SOURCES: readonly MediaSourceInfo[] = [
-  { id: 'youtube', label: 'YouTube', entry: 'link', hint: 'Public videos', placeholder: 'Paste a YouTube link…', example: 'https://www.youtube.com/watch?v=…', vertical: false, note: 'Videos and dubbed audio tracks. Chapters, captions and storyboards come along.' },
-  { id: 'shorts', label: 'YouTube Shorts', entry: 'link', hint: 'Vertical 9:16', placeholder: 'Paste a YouTube Shorts link…', example: 'https://www.youtube.com/shorts/…', vertical: true, note: 'Opens in a vertical frame. Everything from YouTube applies.' },
-  { id: 'tiktok', label: 'TikTok', entry: 'link', hint: 'Public videos', placeholder: 'Paste a TikTok video link…', example: 'https://www.tiktok.com/@name/video/…', vertical: true, note: 'Public videos only. Private accounts and age-gated posts cannot be read.' },
-  { id: 'instagram', label: 'Instagram', entry: 'link', hint: 'Public reels & posts', placeholder: 'Paste an Instagram reel or post link…', example: 'https://www.instagram.com/reel/…', vertical: true, note: 'Public reels and video posts only. Instagram often blocks anonymous requests; if a link fails, the reason is shown.' },
-  { id: 'x', label: 'X / Twitter', entry: 'link', hint: 'Public posts', placeholder: 'Paste an X post link…', example: 'https://x.com/name/status/…', vertical: false, note: 'Public posts that contain a video. Protected accounts cannot be read.' },
-  { id: 'upload', label: 'Upload a file', entry: 'file', hint: 'From this computer', placeholder: 'Choose a video file on this computer', example: null, vertical: false, note: 'MP4 and WebM preview in the browser; other containers can still be trimmed and exported.' },
+  { id: 'youtube', label: 'YouTube', entry: 'link', vertical: false },
+  { id: 'shorts', label: 'YouTube Shorts', entry: 'link', vertical: true },
+  { id: 'tiktok', label: 'TikTok', entry: 'link', vertical: true },
+  { id: 'instagram', label: 'Instagram', entry: 'link', vertical: true },
+  { id: 'x', label: 'X / Twitter', entry: 'link', vertical: false },
+  { id: 'upload', label: 'Upload a file', entry: 'file', vertical: false },
 ];
 
 export function sourceInfo(id: SourceId | string | null | undefined): MediaSourceInfo {

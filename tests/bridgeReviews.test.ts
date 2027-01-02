@@ -92,8 +92,8 @@ beforeAll(async () => {
   at = `http://127.0.0.1:${(bridge.address() as AddressInfo).port}`;
 });
 beforeEach(() => { answers = yes(); asked = []; told = []; ended = []; kept.forgetKept(); kept.provideSender(sender); });
-afterEach(() => { vi.restoreAllMocks(); kept.forgetKept(); fs.rmSync(path.join(dir, 'review-copies'), { recursive: true, force: true }); });
-afterAll(async () => { for (const one of [home, bridge]) await new Promise((resolve) => { one.close(resolve); }); fs.rmSync(dir, { recursive: true, force: true }); });
+afterEach(() => { vi.restoreAllMocks(); kept.forgetKept(); fs.rmSync(path.join(dir, 'review-copies'), { recursive: true, force: true, maxRetries: 5, retryDelay: 50 }); });
+afterAll(async () => { for (const one of [home, bridge]) await new Promise((resolve) => { one.close(resolve); }); fs.rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 }); });
 
 describe('taking one on', () => {
   it('shares nothing while there is no part here that can send it', async () => {
@@ -367,6 +367,6 @@ describe('the tray’s Review Hosting window', () => {
     const said = execFileSync(exe, [path.join(made, 'h.json'), path.join(made, 'h.png'), 'Pause', 'Resume', 'Host reviews from this computer'], { encoding: 'utf8' });
     for (const words of ['Coastline & harbour', 'For Maya.', 'Trailer', 'Paused', '[x] Host reviews from this computer', '(button) Stop and delete the copy…']) expect(said).toContain(words);
     expect(said.split(/\r?\n/).filter((line) => line.startsWith('press '))).toEqual([expect.stringMatching(/^press k_1 pause/), expect.stringMatching(/^press k_2 resume/), expect.stringMatching(/^press - hosting .*false/)]);
-    fs.rmSync(made, { recursive: true, force: true });
+    fs.rmSync(made, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
   }, 60_000);
 });

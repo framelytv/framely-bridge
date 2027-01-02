@@ -226,6 +226,7 @@ async function main(): Promise<void> {
   const { startSending } = await import('../services/reviewSending.js');
   const { endPlugins } = await import('../services/plugins.js');
   const { endEngines } = await import('../services/engines.js');
+  const { endAssistant } = await import('../services/assistant.js');
   const config = loadBaseConfig();
   // A port somebody chose is the only one tried; its own has others to go to.
   const ports = config.port && config.port !== BRIDGE_PORT ? [config.port] : BRIDGE_PORTS;
@@ -279,6 +280,7 @@ async function main(): Promise<void> {
     writeState(stateFile, { ...base, state: 'stopped' });
     endPlugins();
     endEngines();
+    endAssistant();
     server.close(() => process.exit(0));
     setTimeout(() => process.exit(0), 2000).unref();
   };
